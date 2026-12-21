@@ -905,6 +905,31 @@ export default function App() {
         </div>
       </header>
 
+      {/* Warning banner when not logged in */}
+      {!authUser && (
+        <div className="bg-amber-950/80 border-b border-amber-700/60 px-4 py-2.5">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-amber-200">
+              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                <strong>Attention :</strong> Tu n'es pas connecté et tu pourrais perdre tes notes. Connecte-toi en haut à droite pour sauvegarder dans le cloud.
+              </span>
+            </div>
+            <button
+              onClick={() => {
+                setAuthMode('login');
+                setAuthError('');
+                setAuthSuccess('');
+                setShowAuthModal(true);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold transition shrink-0"
+            >
+              Se connecter
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Banner when viewing a friend's profile */}
       {activeFriend && (
         <div className="bg-indigo-950/70 border-b border-indigo-800/60 px-4 py-2">
