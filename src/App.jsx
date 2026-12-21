@@ -23,6 +23,11 @@ import {
   Cloud,
   CloudOff,
   Edit3,
+  LogIn,
+  LogOut,
+  User,
+  Mail,
+  Lock,
 } from 'lucide-react';
 import {
   doc,
@@ -39,8 +44,12 @@ import {
   isFirebaseConfigured,
   auth,
   db,
-  signInAnonymously,
   onAuthStateChanged,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  sendPasswordResetEmail,
+  updateProfile,
 } from './firebase';
 import { MCU_MOVIES, CONTEXT_OPTIONS, QUICK_TAGS } from './data/mcuMovies';
 
@@ -65,6 +74,25 @@ function getMovieAverage(viewings) {
 function formatRating(val) {
   if (val === null || val === undefined) return '—';
   return Number(val).toFixed(1).replace(/\.0$/, '');
+}
+
+function translateAuthError(code) {
+  switch (code) {
+    case 'auth/email-already-in-use':
+      return 'Cette adresse courriel est déjà utilisée.';
+    case 'auth/invalid-email':
+      return 'Adresse courriel invalide.';
+    case 'auth/weak-password':
+      return 'Le mot de passe doit contenir au moins 6 caractères.';
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+    case 'auth/invalid-credential':
+      return 'Courriel ou mot de passe incorrect.';
+    case 'auth/too-many-requests':
+      return 'Trop de tentatives. Réessaie dans quelques minutes.';
+    default:
+      return 'Erreur de connexion. Vérifie tes informations.';
+  }
 }
 
 function RatingBadge({ value, size = 'md' }) {
@@ -161,8 +189,18 @@ function RatingEvolutionChart({ viewings }) {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('catalogue');
-  const [userId, setUserId] = useState(null);
+  const [authUser, setAuthUser] = useState(null);
   const [cloudReady, setCloudReady] = useState(false);
+
+  // Auth modal state
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'register' | 'reset'
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authUsername, setAuthUsername] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authSuccess, setAuthSuccess] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
 
   // User data
   const [profileName, setProfileName] = useState('Fan MCU');
@@ -214,7 +252,9 @@ export default function App() {
   const fileInputRef = useRef(null);
   const hasLoadedInitial = useRef(false);
 
-  // 1. Load localStorage first for instant render
+  const userId = authUser?.uid || null;
+
+  // 1. Load localStorage first for instant render (when not logged in)
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || 'null');
@@ -231,30 +271,50 @@ export default function App() {
     hasLoadedInitial.current = true;
   }, []);
 
-  // 2. Firebase Anonymous Auth + User Doc sync
+  // 2. Firebase Email/Password Auth listener + User Doc sync
   useEffect(() => {
     if (!isFirebaseConfigured || !auth || !db) return;
 
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        setUserId(user.uid);
+      if (user && !user.isAnonymous) {
+        setAuthUser(user);
         try {
           const userRef = doc(db, 'users', user.uid);
           const snap = await getDoc(userRef);
           if (snap.exists()) {
             const data = snap.data();
-            if (data.profileName) setProfileName(data.profileName);
-            if (data.viewingsByMovie) setViewingsByMovie(data.viewingsByMovie);
-            if (data.customMovies) setCustomMovies(data.customMovies);
-            if (data.customPosters) setCustomPosters(data.customPosters);
-            if (data.groupCode) setGroupCode(data.groupCode);
+            setProfileName(data.profileName || user.displayName || 'Fan MCU');
+            setViewingsByMovie(data.viewingsByMovie || {});
+            setCustomMovies(data.customMovies || []);
+            setCustomPosters(data.customPosters || {});
+            setGroupCode(data.groupCode || '');
+          } else {
+            // New account: initialize with displayName & any local viewings
+            const initialName = user.displayName || profileName || 'Fan MCU';
+            setProfileName(initialName);
+            await setDoc(
+              userRef,
+              {
+                profileName: initialName,
+                email: user.email || '',
+                viewingsByMovie,
+                customMovies,
+                customPosters,
+                groupCode: '',
+                updatedAt: Date.now(),
+              },
+              { merge: true }
+            );
           }
           setCloudReady(true);
         } catch (err) {
           console.error('Erreur chargement Firestore:', err);
         }
       } else {
-        signInAnonymously(auth).catch((err) => console.error('Erreur auth anonyme:', err));
+        setAuthUser(null);
+        setCloudReady(false);
+        setGroupMembers([]);
+        setViewingFriendId(null);
       }
     });
 
@@ -288,7 +348,7 @@ export default function App() {
 
   // 4. Listen to Group Members in real time
   useEffect(() => {
-    if (!isFirebaseConfigured || !db || !groupCode) {
+    if (!isFirebaseConfigured || !db || !groupCode || !userId) {
       setGroupMembers([]);
       return;
     }
@@ -307,7 +367,7 @@ export default function App() {
       }
     );
     return () => unsub();
-  }, [groupCode]);
+  }, [groupCode, userId]);
 
   // 5. Fetch Wikipedia posters in batches
   useEffect(() => {
@@ -353,6 +413,71 @@ export default function App() {
       cancelled = true;
     };
   }, []);
+
+  // Auth handlers
+  async function handleAuthSubmit(e) {
+    e.preventDefault();
+    setAuthError('');
+    setAuthSuccess('');
+    if (!isFirebaseConfigured || !auth) {
+      setAuthError('Firebase non configuré.');
+      return;
+    }
+
+    setAuthLoading(true);
+    try {
+      if (authMode === 'register') {
+        const cleanName = authUsername.trim();
+        if (cleanName.length < 2) {
+          setAuthError("Choisis un nom d'utilisateur d'au moins 2 caractères.");
+          setAuthLoading(false);
+          return;
+        }
+        const cred = await createUserWithEmailAndPassword(auth, authEmail.trim(), authPassword);
+        await updateProfile(cred.user, { displayName: cleanName });
+        setProfileName(cleanName);
+        if (db) {
+          await setDoc(
+            doc(db, 'users', cred.user.uid),
+            {
+              profileName: cleanName,
+              email: authEmail.trim(),
+              viewingsByMovie,
+              customMovies,
+              customPosters,
+              groupCode: '',
+              updatedAt: Date.now(),
+            },
+            { merge: true }
+          );
+        }
+        setShowAuthModal(false);
+        setAuthEmail('');
+        setAuthPassword('');
+        setAuthUsername('');
+      } else if (authMode === 'login') {
+        await signInWithEmailAndPassword(auth, authEmail.trim(), authPassword);
+        setShowAuthModal(false);
+        setAuthEmail('');
+        setAuthPassword('');
+      } else if (authMode === 'reset') {
+        await sendPasswordResetEmail(auth, authEmail.trim());
+        setAuthSuccess('Un courriel de réinitialisation a été envoyé ! Vérifie ta boîte de réception.');
+      }
+    } catch (err) {
+      setAuthError(translateAuthError(err.code));
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function handleLogout() {
+    if (!auth) return;
+    await signOut(auth);
+    setGroupCode('');
+    setGroupMembers([]);
+    setViewingFriendId(null);
+  }
 
   // Combined movie list
   const allMovies = useMemo(() => {
@@ -421,7 +546,7 @@ export default function App() {
           return (activeViewingsMap[b.id]?.length || 0) - (activeViewingsMap[a.id]?.length || 0);
         }
         if (sortBy === 'year-desc') return b.year - a.year;
-        return 0; // default MCU release order
+        return 0;
       });
   }, [allMovies, searchQuery, phaseFilter, statusFilter, sortBy, activeViewingsMap]);
 
@@ -514,7 +639,6 @@ export default function App() {
     };
   }, [allMovies, activeViewingsMap]);
 
-  // Actions
   const selectedMovie = allMovies.find((m) => m.id === selectedMovieId) || null;
 
   function getPosterForMovie(movie) {
@@ -581,6 +705,10 @@ export default function App() {
 
   async function handleCreateGroup() {
     setGroupError('');
+    if (!userId) {
+      setShowAuthModal(true);
+      return;
+    }
     if (!isFirebaseConfigured || !db) {
       setGroupError('Configure Firebase pour activer les groupes en ligne.');
       return;
@@ -595,13 +723,17 @@ export default function App() {
       });
       setGroupCode(code);
     } catch (err) {
-      setGroupError("Impossible de créer le groupe : " + err.message);
+      setGroupError('Impossible de créer le groupe : ' + err.message);
     }
   }
 
   async function handleJoinGroup(e) {
     e.preventDefault();
     setGroupError('');
+    if (!userId) {
+      setShowAuthModal(true);
+      return;
+    }
     const code = joinCodeInput.trim().toUpperCase();
     if (!code) return;
     if (!isFirebaseConfigured || !db) {
@@ -675,7 +807,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-lg font-black tracking-tight flex items-center gap-2">
-                MARVEL<span className="text-red-500">VAULT</span>
+                MARVEL<span className="text-red-500">RATED</span>
               </h1>
               <p className="text-[11px] text-zinc-400">
                 {stats.seenCount}/{stats.totalCount} films vus · {stats.totalViewings} visionnements
@@ -684,41 +816,45 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
-            <span
-              title={
-                isFirebaseConfigured
-                  ? cloudReady
-                    ? 'Synchronisé avec Firebase'
-                    : 'Connexion Firebase...'
-                  : 'Mode local (navigateur)'
-              }
-              className={`hidden sm:inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border ${
-                isFirebaseConfigured && cloudReady
-                  ? 'bg-emerald-950/50 border-emerald-800/60 text-emerald-300'
-                  : 'bg-zinc-900 border-zinc-800 text-zinc-400'
-              }`}
-            >
-              {isFirebaseConfigured && cloudReady ? (
-                <>
-                  <Cloud className="w-3.5 h-3.5" /> Cloud actif
-                </>
-              ) : (
-                <>
-                  <CloudOff className="w-3.5 h-3.5" /> Mode local
-                </>
-              )}
-            </span>
+            {authUser ? (
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border bg-emerald-950/50 border-emerald-800/60 text-emerald-300">
+                  <Cloud className="w-3.5 h-3.5" />
+                  <span className="font-semibold max-w-[120px] truncate">{profileName}</span>
+                </span>
+                <button
+                  onClick={handleLogout}
+                  title="Se déconnecter"
+                  className="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => {
+                  setAuthMode('login');
+                  setAuthError('');
+                  setAuthSuccess('');
+                  setShowAuthModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 text-xs font-semibold transition"
+              >
+                <LogIn className="w-4 h-4 text-red-400" />
+                <span>Connexion</span>
+              </button>
+            )}
 
             <button
               onClick={handleExportJSON}
-              className="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition"
+              className="hidden sm:inline-flex p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition"
               title="Exporter une sauvegarde JSON"
             >
               <Download className="w-4 h-4" />
             </button>
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition"
+              className="hidden sm:inline-flex p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition"
               title="Importer une sauvegarde JSON"
             >
               <Upload className="w-4 h-4" />
@@ -791,7 +927,6 @@ export default function App() {
         {/* TAB 1: CATALOGUE */}
         {activeTab === 'catalogue' && (
           <div className="space-y-5">
-            {/* Filter bar */}
             <div className="flex flex-wrap items-center gap-3 bg-zinc-900/70 border border-zinc-800/80 p-3 rounded-xl">
               <div className="relative flex-1 min-w-[200px]">
                 <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -841,7 +976,6 @@ export default function App() {
               </select>
             </div>
 
-            {/* Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
               {filteredMovies.map((movie) => {
                 const viewings = activeViewingsMap[movie.id] || [];
@@ -874,7 +1008,6 @@ export default function App() {
 
                       <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-zinc-950 via-zinc-950/60 to-transparent" />
 
-                      {/* Top badges */}
                       <div className="absolute top-2 left-2 right-2 flex items-start justify-between gap-1">
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-zinc-950/80 backdrop-blur text-zinc-300 border border-zinc-700/60">
                           {movie.phase === 'Hors-MCU' ? 'Hors-MCU' : `Phase ${movie.phase}`}
@@ -887,7 +1020,6 @@ export default function App() {
                         )}
                       </div>
 
-                      {/* Bottom rating overlay */}
                       <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1">
                         {avg !== null ? (
                           <RatingBadge value={avg} size="sm" />
@@ -946,7 +1078,6 @@ export default function App() {
               </div>
             ) : (
               <>
-                {/* Podium Top 3 */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {rankedMovies.slice(0, 3).map((movie, idx) => {
                     const poster = getPosterForMovie(movie);
@@ -982,7 +1113,6 @@ export default function App() {
                   })}
                 </div>
 
-                {/* Full Ranked List */}
                 <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl divide-y divide-zinc-800/80 overflow-hidden">
                   {rankedMovies.map((movie, idx) => {
                     const poster = getPosterForMovie(movie);
@@ -1164,171 +1294,366 @@ export default function App() {
         {/* TAB 5: AMIS & GROUPE */}
         {activeTab === 'amis' && (
           <div className="space-y-6">
-            {!isFirebaseConfigured && (
-              <div className="bg-amber-950/40 border border-amber-700/50 rounded-2xl p-4 flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                <div className="text-xs text-amber-200 space-y-1">
-                  <p className="font-bold">Firebase n'est pas encore configuré</p>
-                  <p>
-                    L'appli fonctionne déjà en mode local sur ton appareil. Pour activer les groupes d'amis en temps réel, ajoute tes clés Firebase dans les variables d'environnement Vercel (voir le fichier <code>README.md</code>).
+            {!authUser ? (
+              <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-8 text-center max-w-md mx-auto space-y-4">
+                <div className="w-12 h-12 rounded-2xl bg-red-600/15 border border-red-500/30 flex items-center justify-center mx-auto">
+                  <Users className="w-6 h-6 text-red-400" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-base font-bold">Connecte-toi pour rejoindre ta gang</h3>
+                  <p className="text-xs text-zinc-400">
+                    Crée ton compte avec ton courriel et ton nom d'utilisateur pour sauvegarder tes notes dans le cloud et partager avec tes amis.
                   </p>
                 </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Profile & Group Code */}
-              <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-4">
-                <h3 className="font-bold text-sm flex items-center gap-2">
-                  <Edit3 className="w-4 h-4 text-red-500" /> Ton profil
-                </h3>
-                <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Ton pseudo affiché aux amis</label>
-                  <input
-                    type="text"
-                    value={profileName}
-                    onChange={(e) => setProfileName(e.target.value)}
-                    className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-sm focus:outline-none focus:border-red-500"
-                  />
+                <div className="flex gap-2 justify-center pt-1">
+                  <button
+                    onClick={() => {
+                      setAuthMode('register');
+                      setAuthError('');
+                      setAuthSuccess('');
+                      setShowAuthModal(true);
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition"
+                  >
+                    Créer un compte
+                  </button>
+                  <button
+                    onClick={() => {
+                      setAuthMode('login');
+                      setAuthError('');
+                      setAuthSuccess('');
+                      setShowAuthModal(true);
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition"
+                  >
+                    Se connecter
+                  </button>
                 </div>
-
-                <hr className="border-zinc-800" />
-
-                {groupCode ? (
-                  <div className="space-y-3">
-                    <p className="text-xs text-zinc-400">Code de ton groupe (partage-le à tes amis) :</p>
-                    <div className="flex items-center gap-2">
-                      <div className="flex-1 font-mono text-lg font-black tracking-widest bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-2.5 text-center text-red-400">
-                        {groupCode}
-                      </div>
-                      <button
-                        onClick={() => {
-                          navigator.clipboard.writeText(groupCode);
-                          setCopiedCode(true);
-                          setTimeout(() => setCopiedCode(false), 2000);
-                        }}
-                        className="px-3.5 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition"
-                      >
-                        {copiedCode ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                      </button>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Profile & Group Code */}
+                  <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-bold text-sm flex items-center gap-2">
+                        <Edit3 className="w-4 h-4 text-red-500" /> Ton profil
+                      </h3>
+                      <span className="text-[11px] text-zinc-500">{authUser.email}</span>
                     </div>
-                    <button
-                      onClick={() => {
-                        setGroupCode('');
-                        setViewingFriendId(null);
-                      }}
-                      className="text-xs text-zinc-500 hover:text-red-400 underline"
-                    >
-                      Quitter ce groupe
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <button
-                      onClick={handleCreateGroup}
-                      className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition"
-                    >
-                      Créer un nouveau groupe d'amis
-                    </button>
-                    <form onSubmit={handleJoinGroup} className="flex gap-2">
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1">
+                        Nom d'utilisateur affiché dans les groupes
+                      </label>
                       <input
                         type="text"
-                        value={joinCodeInput}
-                        onChange={(e) => setJoinCodeInput(e.target.value)}
-                        placeholder="Code d'invitation (ex: MCU-7K4P)"
-                        className="flex-1 px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-xs uppercase focus:outline-none focus:border-red-500"
+                        value={profileName}
+                        onChange={(e) => setProfileName(e.target.value)}
+                        className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-sm focus:outline-none focus:border-red-500"
                       />
-                      <button
-                        type="submit"
-                        className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold"
-                      >
-                        Rejoindre
-                      </button>
-                    </form>
-                  </div>
-                )}
-
-                {groupError && <p className="text-xs text-red-400">{groupError}</p>}
-              </div>
-
-              {/* Members list */}
-              <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-4">
-                <h3 className="font-bold text-sm flex items-center gap-2">
-                  <Users className="w-4 h-4 text-indigo-400" /> Membres du groupe ({groupMembers.length})
-                </h3>
-                {groupMembers.length === 0 ? (
-                  <p className="text-xs text-zinc-500">
-                    Crée ou rejoins un groupe pour voir les profils et moyennes de tes amis.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {groupMembers.map((member) => {
-                      const count = Object.values(member.viewingsByMovie || {}).reduce(
-                        (a, l) => a + l.length,
-                        0
-                      );
-                      const isMe = member.uid === userId;
-                      return (
-                        <div
-                          key={member.uid}
-                          className="flex items-center justify-between p-3 rounded-xl bg-zinc-950/70 border border-zinc-800"
-                        >
-                          <div>
-                            <p className="text-sm font-bold">
-                              {member.profileName || 'Anonyme'}{' '}
-                              {isMe && <span className="text-[10px] text-red-400">(Toi)</span>}
-                            </p>
-                            <p className="text-xs text-zinc-400">{count} visionnements</p>
-                          </div>
-                          {!isMe && (
-                            <button
-                              onClick={() => {
-                                setViewingFriendId(member.uid);
-                                setActiveTab('catalogue');
-                              }}
-                              className="px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 text-xs font-semibold border border-indigo-500/30"
-                            >
-                              Voir son profil
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Group Activity Feed */}
-            {groupFeed.length > 0 && (
-              <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-4">
-                <h3 className="font-bold text-sm flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-amber-400" /> Fil d'activité du groupe
-                </h3>
-                <div className="space-y-3">
-                  {groupFeed.map((item) => (
-                    <div
-                      key={`${item.memberId}-${item.id}`}
-                      onClick={() => setSelectedMovieId(item.movie.id)}
-                      className="p-3 rounded-xl bg-zinc-950/70 border border-zinc-800/80 hover:border-zinc-700 cursor-pointer flex items-start justify-between gap-3"
-                    >
-                      <div className="space-y-1">
-                        <p className="text-xs">
-                          <strong className="text-indigo-300">{item.memberName}</strong> a regardé{' '}
-                          <strong className="text-zinc-100">{item.movie.title}</strong>{' '}
-                          <span className="text-zinc-500">({item.date})</span>
-                        </p>
-                        {item.notes && <p className="text-xs text-zinc-400 italic">« {item.notes} »</p>}
-                      </div>
-                      <RatingBadge value={item.rating} size="sm" />
                     </div>
-                  ))}
+
+                    <hr className="border-zinc-800" />
+
+                    {groupCode ? (
+                      <div className="space-y-3">
+                        <p className="text-xs text-zinc-400">Code de ton groupe (partage-le à tes amis) :</p>
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 font-mono text-lg font-black tracking-widest bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-2.5 text-center text-red-400">
+                            {groupCode}
+                          </div>
+                          <button
+                            onClick={() => {
+                              navigator.clipboard.writeText(groupCode);
+                              setCopiedCode(true);
+                              setTimeout(() => setCopiedCode(false), 2000);
+                            }}
+                            className="px-3.5 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition"
+                          >
+                            {copiedCode ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                          </button>
+                        </div>
+                        <button
+                          onClick={() => {
+                            setGroupCode('');
+                            setViewingFriendId(null);
+                          }}
+                          className="text-xs text-zinc-500 hover:text-red-400 underline"
+                        >
+                          Quitter ce groupe
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <button
+                          onClick={handleCreateGroup}
+                          className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition"
+                        >
+                          Créer un nouveau groupe d'amis
+                        </button>
+                        <form onSubmit={handleJoinGroup} className="flex gap-2">
+                          <input
+                            type="text"
+                            value={joinCodeInput}
+                            onChange={(e) => setJoinCodeInput(e.target.value)}
+                            placeholder="Code d'invitation (ex: MCU-7K4P)"
+                            className="flex-1 px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-xs uppercase focus:outline-none focus:border-red-500"
+                          />
+                          <button
+                            type="submit"
+                            className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold"
+                          >
+                            Rejoindre
+                          </button>
+                        </form>
+                      </div>
+                    )}
+
+                    {groupError && <p className="text-xs text-red-400">{groupError}</p>}
+                  </div>
+
+                  {/* Members list */}
+                  <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                    <h3 className="font-bold text-sm flex items-center gap-2">
+                      <Users className="w-4 h-4 text-indigo-400" /> Membres du groupe ({groupMembers.length})
+                    </h3>
+                    {groupMembers.length === 0 ? (
+                      <p className="text-xs text-zinc-500">
+                        Crée ou rejoins un groupe pour voir les profils et moyennes de tes amis.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {groupMembers.map((member) => {
+                          const count = Object.values(member.viewingsByMovie || {}).reduce(
+                            (a, l) => a + l.length,
+                            0
+                          );
+                          const isMe = member.uid === userId;
+                          return (
+                            <div
+                              key={member.uid}
+                              className="flex items-center justify-between p-3 rounded-xl bg-zinc-950/70 border border-zinc-800"
+                            >
+                              <div>
+                                <p className="text-sm font-bold">
+                                  {member.profileName || 'Anonyme'}{' '}
+                                  {isMe && <span className="text-[10px] text-red-400">(Toi)</span>}
+                                </p>
+                                <p className="text-xs text-zinc-400">{count} visionnements</p>
+                              </div>
+                              {!isMe && (
+                                <button
+                                  onClick={() => {
+                                    setViewingFriendId(member.uid);
+                                    setActiveTab('catalogue');
+                                  }}
+                                  className="px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 text-xs font-semibold border border-indigo-500/30"
+                                >
+                                  Voir son profil
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
+
+                {/* Group Activity Feed */}
+                {groupFeed.length > 0 && (
+                  <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                    <h3 className="font-bold text-sm flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-amber-400" /> Fil d'activité du groupe
+                    </h3>
+                    <div className="space-y-3">
+                      {groupFeed.map((item) => (
+                        <div
+                          key={`${item.memberId}-${item.id}`}
+                          onClick={() => setSelectedMovieId(item.movie.id)}
+                          className="p-3 rounded-xl bg-zinc-950/70 border border-zinc-800/80 hover:border-zinc-700 cursor-pointer flex items-start justify-between gap-3"
+                        >
+                          <div className="space-y-1">
+                            <p className="text-xs">
+                              <strong className="text-indigo-300">{item.memberName}</strong> a regardé{' '}
+                              <strong className="text-zinc-100">{item.movie.title}</strong>{' '}
+                              <span className="text-zinc-500">({item.date})</span>
+                            </p>
+                            {item.notes && <p className="text-xs text-zinc-400 italic">« {item.notes} »</p>}
+                          </div>
+                          <RatingBadge value={item.rating} size="sm" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
       </main>
+
+      {/* AUTH MODAL (LOGIN / REGISTER / RESET) */}
+      {showAuthModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowAuthModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-zinc-950 border border-zinc-800 rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-black">
+                {authMode === 'register'
+                  ? 'Créer un compte'
+                  : authMode === 'reset'
+                  ? 'Mot de passe oublié'
+                  : 'Connexion'}
+              </h3>
+              <button onClick={() => setShowAuthModal(false)} className="text-zinc-400 hover:text-zinc-200">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {authMode !== 'reset' && (
+              <div className="grid grid-cols-2 gap-1 p-1 bg-zinc-900 rounded-xl border border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('login');
+                    setAuthError('');
+                    setAuthSuccess('');
+                  }}
+                  className={`py-2 rounded-lg text-xs font-bold transition ${
+                    authMode === 'login' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  Se connecter
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('register');
+                    setAuthError('');
+                    setAuthSuccess('');
+                  }}
+                  className={`py-2 rounded-lg text-xs font-bold transition ${
+                    authMode === 'register' ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  Créer un compte
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleAuthSubmit} className="space-y-3.5">
+              {authMode === 'register' && (
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Nom d'utilisateur</label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      required
+                      value={authUsername}
+                      onChange={(e) => setAuthUsername(e.target.value)}
+                      placeholder="Ex: IronWild, Alex_MCU..."
+                      className="w-full pl-9 pr-3 py-2.5 bg-zinc-900 border border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-red-500"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Adresse courriel</label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    required
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    placeholder="toi@exemple.com"
+                    className="w-full pl-9 pr-3 py-2.5 bg-zinc-900 border border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-red-500"
+                  />
+                </div>
+              </div>
+
+              {authMode !== 'reset' && (
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Mot de passe</label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      placeholder="Minimum 6 caractères"
+                      className="w-full pl-9 pr-3 py-2.5 bg-zinc-900 border border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-red-500"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {authError && (
+                <div className="text-xs text-red-400 bg-red-950/40 border border-red-900/60 rounded-lg p-2.5">
+                  {authError}
+                </div>
+              )}
+              {authSuccess && (
+                <div className="text-xs text-emerald-300 bg-emerald-950/40 border border-emerald-900/60 rounded-lg p-2.5">
+                  {authSuccess}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-xs font-bold transition"
+              >
+                {authLoading
+                  ? 'Chargement...'
+                  : authMode === 'register'
+                  ? 'Créer mon compte'
+                  : authMode === 'reset'
+                  ? 'Envoyer le lien de réinitialisation'
+                  : 'Me connecter'}
+              </button>
+
+              {authMode === 'login' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('reset');
+                    setAuthError('');
+                    setAuthSuccess('');
+                  }}
+                  className="w-full text-center text-xs text-zinc-400 hover:text-zinc-200 underline pt-1"
+                >
+                  Mot de passe oublié ?
+                </button>
+              )}
+
+              {authMode === 'reset' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('login');
+                    setAuthError('');
+                    setAuthSuccess('');
+                  }}
+                  className="w-full text-center text-xs text-zinc-400 hover:text-zinc-200 underline pt-1"
+                >
+                  Retour à la connexion
+                </button>
+              )}
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* MOVIE DETAIL MODAL */}
       {selectedMovie && (
@@ -1340,7 +1665,6 @@ export default function App() {
             className="bg-zinc-950 border border-zinc-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
             <div className="p-5 border-b border-zinc-800 flex items-start gap-4">
               <div className={`w-20 h-28 rounded-xl overflow-hidden bg-gradient-to-br ${selectedMovie.gradient} shrink-0`}>
                 {getPosterForMovie(selectedMovie) && (
@@ -1380,10 +1704,8 @@ export default function App() {
             </div>
 
             <div className="p-5 space-y-5">
-              {/* Evolution Chart */}
               <RatingEvolutionChart viewings={activeViewingsMap[selectedMovie.id]} />
 
-              {/* Add Viewing Form (hidden when viewing friend) */}
               {!activeFriend && (
                 <form
                   onSubmit={handleAddViewing}
@@ -1476,7 +1798,6 @@ export default function App() {
                 </form>
               )}
 
-              {/* History of Viewings */}
               <div className="space-y-2.5">
                 <h3 className="text-sm font-bold">
                   Historique ({(activeViewingsMap[selectedMovie.id] || []).length})
@@ -1528,7 +1849,6 @@ export default function App() {
                 )}
               </div>
 
-              {/* Friends' reviews on this movie */}
               {groupMembers.length > 1 && (
                 <div className="space-y-2 pt-2 border-t border-zinc-800">
                   <h3 className="text-sm font-bold flex items-center gap-2">
