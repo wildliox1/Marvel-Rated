@@ -72,6 +72,7 @@ import {
   orderBy,
   limit,
 } from 'firebase/firestore';
+import { indexedDBLocalPersistence } from 'firebase/auth';
 import {
   isFirebaseConfigured,
   auth,
@@ -2890,10 +2891,15 @@ export default function App() {
     setAuthLoading(true);
     try {
       if (authMode !== 'reset') {
-        await setPersistence(
-          auth,
-          stayLoggedIn ? browserLocalPersistence : browserSessionPersistence
-        );
+        if (stayLoggedIn) {
+          try {
+            await setPersistence(auth, indexedDBLocalPersistence);
+          } catch {
+            await setPersistence(auth, browserLocalPersistence);
+          }
+        } else {
+          await setPersistence(auth, browserSessionPersistence);
+        }
       }
       if (authMode === 'register') {
         const check = validateFriendlyName(authUsername, 'username');
