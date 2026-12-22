@@ -50,6 +50,7 @@ import {
   updateDoc,
   arrayUnion,
   arrayRemove,
+  runTransaction,
 } from 'firebase/firestore';
 import {
   isFirebaseConfigured,
@@ -304,6 +305,19 @@ function validateFriendlyName(raw, kind = 'username') {
     };
   }
   return { ok: true, clean, error: '' };
+}
+
+function normalizeUsernameKey(raw) {
+  const base = (raw || '')
+    .trim()
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/œ/gi, 'oe')
+    .replace(/æ/gi, 'ae')
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+  return 'u_' + encodeURIComponent(base);
 }
 
 function normalizeGroupCodes(list, fallbackSingle) {
@@ -663,6 +677,7 @@ export default function App() {
   const [profileNameInput, setProfileNameInput] = useState('Fan MCU');
   const [profileError, setProfileError] = useState('');
   const [profileSuccess, setProfileSuccess] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
   const [avatar, setAvatar] = useState('');
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [viewingsByMovie, setViewingsByMovie] = useState({});
@@ -673,6 +688,10 @@ export default function App() {
   const [groupsByCode, setGroupsByCode] = useState({}); // { [code]: groupDocData }
   const [groupMembers, setGroupMembers] = useState([]);
   const [newGroupName, setNewGroupName] = useState('');
+  const [editingGroupCode, setEditingGroupCode] = useState(null);
+  const [editingGroupNameInput, setEditingGroupNameInput] = useState('');
+  const [editingGroupError, setEditingGroupError] = useState('');
+  const [savingGroupName, setSavingGroupName] = useState(false);
   const [confirmingKickId, setConfirmingKickId] = useState(null);
   const [confirmingLeaveCode, setConfirmingLeaveCode] = useState(null);
   const [viewingFriendId, setViewingFriendId] = useState(null);
@@ -722,7 +741,16 @@ export default function App() {
   const [newTags, setNewTags] = useState([]);
 
   const hasLoadedInitial = useRef(false);
+  const ownedUsernameKeyRef = useRef('');
+  const isRegisteringRef = useRef(false);
+  const profileToastTimerRef = useRef(null);
   const userId = authUser?.uid || null;
+
+  function showProfileToast(msg) {
+    if (profileToastTimerRef.current) clearTimeout(profileToastTimerRef.current);
+    setProfileSuccess(msg);
+    profileToastTimerRef.current = setTimeout(() => setProfileSuccess(''), 2500);
+  }
 
   // Reset contextual sub-filter when switching category pill
   useEffect(() => {
@@ -746,6 +774,12 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedMovieId, selectedSeriesId, showAuthModal]);
+
+  useEffect(() => {
+    return () => {
+      if (profileToastTimerRef.current) clearTimeout(profileToastTimerRef.current);
+    };
+  }, []);
 
   // 1. Load localStorage first for instant render (when not logged in)
   useEffect(() => {
@@ -780,6 +814,9 @@ export default function App() {
     }
 
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
+      // Skip concurrent listener runs while registration transaction claims the username
+      if (isRegisteringRef.current) return;
+
       if (user && !user.isAnonymous) {
         setAuthUser(user);
         try {
@@ -788,6 +825,7 @@ export default function App() {
           if (snap.exists()) {
             const data = snap.data();
             const resolvedName = data.profileName || user.displayName || 'Fan MCU';
+            const resolvedKey = data.usernameKey || normalizeUsernameKey(resolvedName);
             setProfileName(resolvedName);
             setProfileNameInput(resolvedName);
             setAvatar(data.avatar && AVATAR_MAP[data.avatar] ? data.avatar : '');
@@ -799,8 +837,33 @@ export default function App() {
                 ? String(data.groupCode).toUpperCase()
                 : codes[0] || '';
             setGroupCode(active);
+
+            // Auto-reserve existing username silently in Firestore `usernames` collection
+            try {
+              const uRef = doc(db, 'usernames', resolvedKey);
+              const claimed = await runTransaction(db, async (tx) => {
+                const uSnap = await tx.get(uRef);
+                if (!uSnap.exists()) {
+                  tx.set(uRef, { uid: user.uid, displayName: resolvedName, updatedAt: Date.now() });
+                  tx.set(userRef, { usernameKey: resolvedKey }, { merge: true });
+                  return true;
+                }
+                if (uSnap.data()?.uid === user.uid) {
+                  if (!data.usernameKey) {
+                    tx.set(userRef, { usernameKey: resolvedKey }, { merge: true });
+                  }
+                  return true;
+                }
+                return false;
+              });
+              ownedUsernameKeyRef.current = claimed ? resolvedKey : '';
+            } catch (err) {
+              console.error('Erreur réservation pseudo existant:', err);
+              ownedUsernameKeyRef.current = '';
+            }
           } else {
             const initialName = user.displayName || profileName || 'Fan MCU';
+            const initialKey = normalizeUsernameKey(initialName);
             setProfileName(initialName);
             setProfileNameInput(initialName);
             await setDoc(
@@ -816,6 +879,22 @@ export default function App() {
               },
               { merge: true }
             );
+            try {
+              const uRef = doc(db, 'usernames', initialKey);
+              const claimed = await runTransaction(db, async (tx) => {
+                const uSnap = await tx.get(uRef);
+                if (!uSnap.exists() || uSnap.data()?.uid === user.uid) {
+                  tx.set(uRef, { uid: user.uid, displayName: initialName, updatedAt: Date.now() });
+                  tx.set(userRef, { usernameKey: initialKey }, { merge: true });
+                  return true;
+                }
+                return false;
+              });
+              ownedUsernameKeyRef.current = claimed ? initialKey : '';
+            } catch (err) {
+              console.error('Erreur réservation pseudo initial:', err);
+              ownedUsernameKeyRef.current = '';
+            }
           }
           setCloudReady(true);
         } catch (err) {
@@ -824,6 +903,7 @@ export default function App() {
           setAuthChecking(false);
         }
       } else {
+        ownedUsernameKeyRef.current = '';
         setAuthUser(null);
         setCloudReady(false);
         setGroupsByCode({});
@@ -1049,29 +1129,99 @@ export default function App() {
           return;
         }
         const cleanName = check.clean;
-        const cred = await createUserWithEmailAndPassword(auth, authEmail.trim(), authPassword);
-        await updateProfile(cred.user, { displayName: cleanName });
-        setProfileName(cleanName);
-        setProfileNameInput(cleanName);
+        const usernameKey = normalizeUsernameKey(cleanName);
+
+        // Pre-check availability before creating Auth account (works if public read allowed)
         if (db) {
-          await setDoc(
-            doc(db, 'users', cred.user.uid),
-            {
-              profileName: cleanName,
-              avatar: avatar || '',
-              email: authEmail.trim(),
-              viewingsByMovie,
-              groupCode: '',
-              groupCodes: [],
-              updatedAt: Date.now(),
-            },
-            { merge: true }
-          );
+          try {
+            const preSnap = await getDoc(doc(db, 'usernames', usernameKey));
+            if (preSnap.exists()) {
+              setAuthError("Ce nom d'utilisateur est déjà utilisé (majuscules et accents ignorés). Choisis-en un autre.");
+              setAuthLoading(false);
+              return;
+            }
+          } catch (preErr) {
+            // If Firestore rules require auth before reading, we'll verify atomically right after account creation
+            if (preErr?.code !== 'permission-denied') {
+              console.error('Erreur pré-vérification pseudo:', preErr);
+            }
+          }
         }
-        setShowAuthModal(false);
-        setAuthEmail('');
-        setAuthPassword('');
-        setAuthUsername('');
+
+        isRegisteringRef.current = true;
+        let createdUser = null;
+        try {
+          const cred = await createUserWithEmailAndPassword(auth, authEmail.trim(), authPassword);
+          createdUser = cred.user;
+
+          if (db) {
+            const uRef = doc(db, 'usernames', usernameKey);
+            const userRef = doc(db, 'users', cred.user.uid);
+            await runTransaction(db, async (tx) => {
+              const uSnap = await tx.get(uRef);
+              if (uSnap.exists() && uSnap.data()?.uid !== cred.user.uid) {
+                const takenErr = new Error('USERNAME_TAKEN');
+                takenErr.code = 'custom/username-taken';
+                throw takenErr;
+              }
+              tx.set(uRef, {
+                uid: cred.user.uid,
+                displayName: cleanName,
+                updatedAt: Date.now(),
+              });
+              tx.set(
+                userRef,
+                {
+                  profileName: cleanName,
+                  usernameKey,
+                  avatar: avatar || '',
+                  email: authEmail.trim(),
+                  viewingsByMovie,
+                  groupCode: '',
+                  groupCodes: [],
+                  updatedAt: Date.now(),
+                },
+                { merge: true }
+              );
+            });
+          }
+
+          await updateProfile(cred.user, { displayName: cleanName });
+          ownedUsernameKeyRef.current = usernameKey;
+          setProfileName(cleanName);
+          setProfileNameInput(cleanName);
+          setAuthUser(cred.user);
+          setCloudReady(true);
+          setAuthChecking(false);
+          setShowAuthModal(false);
+          setAuthEmail('');
+          setAuthPassword('');
+          setAuthUsername('');
+        } catch (regErr) {
+          if (regErr?.code === 'custom/username-taken') {
+            if (createdUser) {
+              try {
+                await createdUser.delete();
+              } catch {
+                await signOut(auth).catch(() => {});
+              }
+            }
+            setAuthError("Ce nom d'utilisateur est déjà utilisé (majuscules et accents ignorés). Choisis-en un autre.");
+          } else if (regErr?.code === 'permission-denied') {
+            if (createdUser) {
+              try {
+                await createdUser.delete();
+              } catch {
+                await signOut(auth).catch(() => {});
+              }
+            }
+            setAuthError("Impossible de vérifier la disponibilité du nom d'utilisateur (vérifie les règles Firestore pour la collection « usernames »).");
+          } else {
+            throw regErr;
+          }
+        } finally {
+          isRegisteringRef.current = false;
+        }
       } else if (authMode === 'login') {
         await signInWithEmailAndPassword(auth, authEmail.trim(), authPassword);
         setShowAuthModal(false);
@@ -1097,12 +1247,16 @@ export default function App() {
     setGroupsByCode({});
     setGroupMembers([]);
     setViewingFriendId(null);
+    ownedUsernameKeyRef.current = '';
     setAvatar('');
     setShowAvatarPicker(false);
     setProfileName('Fan MCU');
     setProfileNameInput('Fan MCU');
     setProfileError('');
     setProfileSuccess('');
+    setEditingGroupCode(null);
+    setEditingGroupNameInput('');
+    setEditingGroupError('');
     setGroupError('');
     setGroupSuccess('');
   }
@@ -1827,17 +1981,63 @@ export default function App() {
       setProfileError(check.error);
       return;
     }
-    setProfileName(check.clean);
-    setProfileNameInput(check.clean);
-    if (auth?.currentUser && !auth.currentUser.isAnonymous) {
-      try {
-        await updateProfile(auth.currentUser, { displayName: check.clean });
-      } catch {
-        // ignore profile metadata error; Firestore still updates via effect #3
+    const cleanName = check.clean;
+    const newKey = normalizeUsernameKey(cleanName);
+    const oldKey = ownedUsernameKeyRef.current;
+
+    setSavingProfile(true);
+    try {
+      if (isFirebaseConfigured && db && userId) {
+        const newRef = doc(db, 'usernames', newKey);
+        const oldRef = oldKey && oldKey !== newKey ? doc(db, 'usernames', oldKey) : null;
+        const userRef = doc(db, 'users', userId);
+
+        await runTransaction(db, async (tx) => {
+          const newSnap = await tx.get(newRef);
+          const oldSnap = oldRef ? await tx.get(oldRef) : null;
+
+          if (newSnap.exists() && newSnap.data()?.uid && newSnap.data().uid !== userId) {
+            const takenErr = new Error('USERNAME_TAKEN');
+            takenErr.code = 'custom/username-taken';
+            throw takenErr;
+          }
+
+          tx.set(newRef, { uid: userId, displayName: cleanName, updatedAt: Date.now() });
+          if (oldRef && oldSnap && oldSnap.exists() && oldSnap.data()?.uid === userId) {
+            tx.delete(oldRef);
+          }
+          tx.set(
+            userRef,
+            { profileName: cleanName, usernameKey: newKey, updatedAt: Date.now() },
+            { merge: true }
+          );
+        });
+
+        ownedUsernameKeyRef.current = newKey;
       }
+
+      setProfileName(cleanName);
+      setProfileNameInput(cleanName);
+      if (auth?.currentUser && !auth.currentUser.isAnonymous) {
+        try {
+          await updateProfile(auth.currentUser, { displayName: cleanName });
+        } catch {
+          // ignore profile metadata error; Firestore already updated
+        }
+      }
+      setShowAvatarPicker(false);
+      showProfileToast("Nom d'utilisateur enregistré !");
+    } catch (err) {
+      if (err?.code === 'custom/username-taken') {
+        setProfileError("Ce nom d'utilisateur est déjà utilisé (majuscules et accents ignorés).");
+      } else if (err?.code === 'permission-denied') {
+        setProfileError("Permission refusée par Firestore. Vérifie les règles pour la collection « usernames ».");
+      } else {
+        setProfileError("Erreur lors de la sauvegarde : " + (err?.message || 'Réessaie.'));
+      }
+    } finally {
+      setSavingProfile(false);
     }
-    setProfileSuccess("Nom d'utilisateur enregistré !");
-    setTimeout(() => setProfileSuccess(''), 2500);
   }
 
   async function handleCreateGroup(e) {
@@ -1884,6 +2084,55 @@ export default function App() {
     }
   }
 
+  function startEditGroupName(code, currentName) {
+    setEditingGroupCode(code);
+    setEditingGroupNameInput(currentName || '');
+    setEditingGroupError('');
+    setConfirmingLeaveCode(null);
+  }
+
+  function cancelEditGroupName() {
+    setEditingGroupCode(null);
+    setEditingGroupNameInput('');
+    setEditingGroupError('');
+  }
+
+  async function handleSaveGroupName(e, targetCode) {
+    e.preventDefault();
+    e.stopPropagation();
+    setEditingGroupError('');
+    setGroupError('');
+    const targetGroup = groupsByCode[targetCode];
+    if (!targetGroup || targetGroup.createdBy !== userId || !db) return;
+
+    const check = validateFriendlyName(editingGroupNameInput, 'group');
+    if (!check.ok) {
+      setEditingGroupError(check.error);
+      return;
+    }
+
+    setSavingGroupName(true);
+    try {
+      await updateDoc(doc(db, 'groups', targetCode), {
+        name: check.clean,
+        updatedAt: Date.now(),
+      });
+      setGroupsByCode((prev) => ({
+        ...prev,
+        [targetCode]: prev[targetCode]
+          ? { ...prev[targetCode], name: check.clean }
+          : prev[targetCode],
+      }));
+      cancelEditGroupName();
+      setGroupSuccess(`Nom du groupe modifié : « ${check.clean} » !`);
+      setTimeout(() => setGroupSuccess(''), 3000);
+    } catch (err) {
+      setEditingGroupError('Impossible de modifier le nom : ' + err.message);
+    } finally {
+      setSavingGroupName(false);
+    }
+  }
+
   async function handleKickMember(memberUid) {
     setGroupError('');
     if (!isGroupLeader || !groupCode || !db || memberUid === userId) return;
@@ -1924,6 +2173,9 @@ export default function App() {
       return next;
     });
     setConfirmingLeaveCode(null);
+    if (editingGroupCode === targetCode) {
+      cancelEditGroupName();
+    }
     if (groupCode === targetCode) {
       setViewingFriendId(null);
     }
@@ -3323,7 +3575,11 @@ export default function App() {
                           {avatar && (
                             <button
                               type="button"
-                              onClick={() => setAvatar('')}
+                              onClick={() => {
+                                setAvatar('');
+                                setShowAvatarPicker(false);
+                                showProfileToast('Icône par défaut rétablie !');
+                              }}
                               className="text-[11px] text-zinc-400 hover:text-zinc-200 underline"
                             >
                               Retirer
@@ -3337,7 +3593,11 @@ export default function App() {
                               <button
                                 key={av.id}
                                 type="button"
-                                onClick={() => setAvatar(av.id)}
+                                onClick={() => {
+                                  setAvatar(av.id);
+                                  setShowAvatarPicker(false);
+                                  showProfileToast('Icône de profil enregistrée !');
+                                }}
                                 title={av.label}
                                 className={`aspect-square p-1.5 rounded-xl border flex items-center justify-center transition ${
                                   selected
@@ -3376,9 +3636,10 @@ export default function App() {
                         />
                         <button
                           type="submit"
-                          className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition shrink-0"
+                          disabled={savingProfile}
+                          className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-xs font-bold transition shrink-0"
                         >
-                          Enregistrer
+                          {savingProfile ? '...' : 'Enregistrer'}
                         </button>
                       </div>
                       {profileError && (
@@ -3393,7 +3654,7 @@ export default function App() {
                       )}
                       <p className="text-[11px] text-zinc-500 inline-flex items-center gap-1.5">
                         <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                        Noms respectueux et tous publics uniquement.
+                        Noms respectueux, tous publics et uniques (accents et majuscules ignorés).
                       </p>
                     </form>
                   </div>
@@ -3468,6 +3729,17 @@ export default function App() {
                                   className="flex items-center gap-1.5 shrink-0"
                                   onClick={(e) => e.stopPropagation()}
                                 >
+                                  {isLeaderHere && editingGroupCode !== code && (
+                                    <button
+                                      type="button"
+                                      title="Modifier le nom du groupe"
+                                      onClick={() => startEditGroupName(code, g?.name || '')}
+                                      className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-amber-300 transition"
+                                    >
+                                      <Edit3 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+
                                   <button
                                     type="button"
                                     title="Copier le code"
@@ -3514,6 +3786,54 @@ export default function App() {
                                   )}
                                 </div>
                               </div>
+
+                              {isLeaderHere && editingGroupCode === code && (
+                                <form
+                                  onSubmit={(e) => handleSaveGroupName(e, code)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="pt-2 border-t border-zinc-800/80 space-y-2"
+                                >
+                                  <div className="flex items-center gap-1.5">
+                                    <input
+                                      type="text"
+                                      autoFocus
+                                      maxLength={40}
+                                      value={editingGroupNameInput}
+                                      onChange={(e) => {
+                                        setEditingGroupNameInput(e.target.value);
+                                        if (editingGroupError) setEditingGroupError('');
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Escape') {
+                                          e.stopPropagation();
+                                          cancelEditGroupName();
+                                        }
+                                      }}
+                                      placeholder="Nouveau nom du groupe"
+                                      className="flex-1 px-2.5 py-1.5 bg-zinc-900 border border-zinc-700 rounded-lg text-xs focus:outline-none focus:border-amber-400"
+                                    />
+                                    <button
+                                      type="submit"
+                                      disabled={savingGroupName}
+                                      className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-zinc-950 text-[11px] font-bold transition shrink-0"
+                                    >
+                                      {savingGroupName ? '...' : 'Enregistrer'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={cancelEditGroupName}
+                                      className="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-semibold transition shrink-0"
+                                    >
+                                      Annuler
+                                    </button>
+                                  </div>
+                                  {editingGroupError && (
+                                    <p className="text-[11px] text-red-400 bg-red-950/40 border border-red-900/60 rounded-lg px-2 py-1">
+                                      {editingGroupError}
+                                    </p>
+                                  )}
+                                </form>
+                              )}
                             </div>
                           );
                         })}
@@ -3801,12 +4121,19 @@ export default function App() {
                     <input
                       type="text"
                       required
+                      maxLength={28}
                       value={authUsername}
-                      onChange={(e) => setAuthUsername(e.target.value)}
+                      onChange={(e) => {
+                        setAuthUsername(e.target.value);
+                        if (authError) setAuthError('');
+                      }}
                       placeholder="Ex: IronWild, Alex_MCU..."
                       className="w-full pl-9 pr-3 py-2.5 bg-zinc-900 border border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-red-500"
                     />
                   </div>
+                  <p className="text-[11px] text-zinc-500 mt-1">
+                    Pseudo unique (accents et majuscules ignorés) et respectueux.
+                  </p>
                 </div>
               )}
 
