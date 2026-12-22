@@ -627,7 +627,10 @@ function ProgressBarRow({ label, meta, valueText, pct, gradient = 'from-red-600 
 
 function RatingEvolutionChart({ viewings }) {
   if (!viewings || viewings.length < 2) return null;
-  const sorted = [...viewings].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const sorted = [...viewings].sort((a, b) => {
+    const cmp = (a.date || '').localeCompare(b.date || '');
+    return cmp !== 0 ? cmp : (a.createdAt || 0) - (b.createdAt || 0);
+  });
   const width = 420;
   const height = 130;
   const padX = 28;
@@ -784,7 +787,7 @@ export default function App() {
   const [confirmingDeleteId, setConfirmingDeleteId] = useState(null);
   const [newRating, setNewRating] = useState(8);
   const [newDate, setNewDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [newDateUnknown, setNewDateUnknown] = useState(false);
+  const [newHasDate, setNewHasDate] = useState(false); // Sans date par défaut (étape facultative)
   const [newContext, setNewContext] = useState('Maison (Solo)');
   const [newNotes, setNewNotes] = useState('');
   const [newTags, setNewTags] = useState([]);
@@ -2261,7 +2264,7 @@ export default function App() {
     setConfirmingDeleteId(null);
     setNewRating(8);
     setNewDate(new Date().toISOString().slice(0, 10));
-    setNewDateUnknown(false);
+    setNewHasDate(false);
     setNewContext('Maison (Solo)');
     setNewNotes('');
     setNewTags([]);
@@ -2277,10 +2280,10 @@ export default function App() {
     setNewRating(Number(v.rating ?? 8));
     if (v.date) {
       setNewDate(v.date);
-      setNewDateUnknown(false);
+      setNewHasDate(true);
     } else {
       setNewDate(new Date().toISOString().slice(0, 10));
-      setNewDateUnknown(true);
+      setNewHasDate(false);
     }
     setNewContext(v.context || 'Maison (Solo)');
     setNewNotes(v.notes || '');
@@ -2291,7 +2294,7 @@ export default function App() {
     setEditingViewingId(null);
     setNewRating(8);
     setNewDate(new Date().toISOString().slice(0, 10));
-    setNewDateUnknown(false);
+    setNewHasDate(false);
     setNewContext('Maison (Solo)');
     setNewNotes('');
     setNewTags([]);
@@ -2309,7 +2312,7 @@ export default function App() {
             ? {
                 ...v,
                 rating: Number(newRating),
-                date: newDateUnknown ? '' : newDate,
+                date: newHasDate && newDate ? newDate : '',
                 context: newContext,
                 notes: newNotes.trim(),
                 tags: newTags,
@@ -2324,7 +2327,7 @@ export default function App() {
     const entry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       rating: Number(newRating),
-      date: newDateUnknown ? '' : newDate,
+      date: newHasDate && newDate ? newDate : '',
       context: newContext,
       notes: newNotes.trim(),
       tags: newTags,
@@ -2336,7 +2339,8 @@ export default function App() {
     }));
     setNewNotes('');
     setNewTags([]);
-    setNewDateUnknown(false);
+    setNewHasDate(false);
+    setNewDate(new Date().toISOString().slice(0, 10));
   }
 
   function handleDeleteViewing(movieId, viewingId) {
@@ -3279,7 +3283,7 @@ export default function App() {
                               </span>
                             </div>
                             <p className="text-xs text-zinc-400">
-                              {entry.date || 'Date inconnue'} · {entry.context} · Visionnement #{entry.watchNumber}
+                              {entry.date || 'Sans date'} · {entry.context} · Visionnement #{entry.watchNumber}
                             </p>
                           </div>
                           <RatingBadge value={entry.rating} />
@@ -4069,6 +4073,21 @@ export default function App() {
                             Gérer
                           </button>
                         </div>
+                      </div>
+
+                      <div className="flex items-start gap-2 text-xs text-indigo-200/90 bg-indigo-950/35 border border-indigo-800/40 rounded-xl px-3 py-2">
+                        <AlertCircle className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+                        <span>
+                          Pour voir les stats d'un autre groupe, aller dans{' '}
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('amis')}
+                            className="font-bold text-indigo-300 hover:text-white underline transition"
+                          >
+                            « Amis &amp; Groupe »
+                          </button>{' '}
+                          et sélectionner l'autre groupe comme actif.
+                        </span>
                       </div>
 
                       {groupCodes.length > 1 && (
@@ -5399,7 +5418,7 @@ export default function App() {
                               <p className="text-xs">
                                 <strong className="text-indigo-300">{item.memberName}</strong> a regardé{' '}
                                 <strong className="text-zinc-100">{item.movie.title}</strong>{' '}
-                                <span className="text-zinc-500">({item.date || 'Date inconnue'})</span>
+                                <span className="text-zinc-500">({item.date || 'Sans date'})</span>
                               </p>
                               {item.notes && <p className="text-xs text-zinc-400 italic">« {item.notes} »</p>}
                             </div>
@@ -5893,24 +5912,54 @@ export default function App() {
                     </div>
                     <div>
                       <label className="block text-xs text-zinc-400 mb-1">
-                        Date <span className="text-[10px] text-zinc-500">(recommandée)</span>
+                        Date <span className="text-[10px] text-zinc-500">(facultative)</span>
                       </label>
-                      <input
-                        type="date"
-                        value={newDate}
-                        disabled={newDateUnknown}
-                        onChange={(e) => setNewDate(e.target.value)}
-                        className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs disabled:opacity-40 disabled:cursor-not-allowed"
-                      />
-                      <label className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-zinc-400 hover:text-zinc-300 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={newDateUnknown}
-                          onChange={(e) => setNewDateUnknown(e.target.checked)}
-                          className="accent-red-600 rounded"
-                        />
-                        Je ne sais plus la date
-                      </label>
+                      {!newHasDate ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewHasDate(true);
+                              if (!newDate) setNewDate(new Date().toISOString().slice(0, 10));
+                            }}
+                            className="w-full px-2.5 py-1.5 bg-zinc-950 hover:bg-zinc-900 border border-dashed border-zinc-700 hover:border-zinc-500 rounded-lg text-xs flex items-center justify-between gap-2 transition"
+                          >
+                            <span className="text-zinc-400">Sans date</span>
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-400 shrink-0">
+                              <Plus className="w-3 h-3" /> Ajouter
+                            </span>
+                          </button>
+                          <p className="mt-1 text-[10px] text-zinc-500">
+                            Sans date par défaut
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="date"
+                              value={newDate}
+                              onChange={(e) => setNewDate(e.target.value)}
+                              className="flex-1 min-w-0 px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs focus:outline-none focus:border-red-500"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setNewHasDate(false)}
+                              title="Laisser sans date"
+                              className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition shrink-0"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setNewHasDate(false)}
+                            className="mt-1 text-[10px] text-zinc-500 hover:text-zinc-300 underline"
+                          >
+                            Retirer la date
+                          </button>
+                        </>
+                      )}
                     </div>
                     <div>
                       <label className="block text-xs text-zinc-400 mb-1">Contexte</label>
@@ -6004,7 +6053,7 @@ export default function App() {
                           <div className="flex items-center gap-2 text-xs text-zinc-400">
                             <span className="font-bold text-zinc-200">#{arr.length - idx}</span>
                             <Calendar className="w-3.5 h-3.5" />
-                            <span>{v.date || 'Date inconnue'}</span>
+                            <span>{v.date || 'Sans date'}</span>
                             <span>· {v.context}</span>
                           </div>
                           <div className="flex items-center gap-1.5">
