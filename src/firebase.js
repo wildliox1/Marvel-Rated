@@ -7,6 +7,9 @@ import {
   signOut,
   sendPasswordResetEmail,
   updateProfile,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
@@ -43,4 +46,7 @@ export {
   signOut,
   sendPasswordResetEmail,
   updateProfile,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
 };

@@ -12,7 +12,8 @@ import {
   Eye,
   Trash2,
   X,
-  Image as ImageIcon,
+  Crown,
+  UserMinus,
   Copy,
   Check,
   Sparkles,
@@ -37,6 +38,7 @@ import {
   where,
   updateDoc,
   arrayUnion,
+  arrayRemove,
 } from 'firebase/firestore';
 import {
   isFirebaseConfigured,
@@ -48,6 +50,9 @@ import {
   signOut,
   sendPasswordResetEmail,
   updateProfile,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
 } from './firebase';
 import { MCU_MOVIES, CONTEXT_OPTIONS as BASE_CONTEXT_OPTIONS, QUICK_TAGS as BASE_QUICK_TAGS } from './data/mcuMovies';
 
@@ -202,16 +207,18 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const [authSuccess, setAuthSuccess] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
+  const [stayLoggedIn, setStayLoggedIn] = useState(true);
 
   // User data
   const [profileName, setProfileName] = useState('Fan MCU');
   const [viewingsByMovie, setViewingsByMovie] = useState({});
-  const [customMovies, setCustomMovies] = useState([]);
-  const [customPosters, setCustomPosters] = useState({});
   const [groupCode, setGroupCode] = useState('');
 
   // Group data (from Firestore)
+  const [groupData, setGroupData] = useState(null);
   const [groupMembers, setGroupMembers] = useState([]);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [confirmingKickId, setConfirmingKickId] = useState(null);
   const [viewingFriendId, setViewingFriendId] = useState(null);
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
@@ -234,9 +241,6 @@ export default function App() {
 
   // Modals
   const [selectedMovieId, setSelectedMovieId] = useState(null);
-  const [showAddMovieModal, setShowAddMovieModal] = useState(false);
-  const [editingPosterMovieId, setEditingPosterMovieId] = useState(null);
-  const [posterUrlInput, setPosterUrlInput] = useState('');
 
   // Viewing form inside Movie Modal
   const [editingViewingId, setEditingViewingId] = useState(null);
@@ -247,11 +251,6 @@ export default function App() {
   const [newContext, setNewContext] = useState('Maison (Solo)');
   const [newNotes, setNewNotes] = useState('');
   const [newTags, setNewTags] = useState([]);
-
-  // Add custom movie form
-  const [customTitle, setCustomTitle] = useState('');
-  const [customYear, setCustomYear] = useState('2024');
-  const [customPosterUrl, setCustomPosterUrl] = useState('');
 
   const hasLoadedInitial = useRef(false);
 
@@ -264,8 +263,6 @@ export default function App() {
       if (saved) {
         if (saved.profileName) setProfileName(saved.profileName);
         if (saved.viewingsByMovie) setViewingsByMovie(saved.viewingsByMovie);
-        if (saved.customMovies) setCustomMovies(saved.customMovies);
-        if (saved.customPosters) setCustomPosters(saved.customPosters);
         if (saved.groupCode) setGroupCode(saved.groupCode);
       }
     } catch {
@@ -288,8 +285,6 @@ export default function App() {
             const data = snap.data();
             setProfileName(data.profileName || user.displayName || 'Fan MCU');
             setViewingsByMovie(data.viewingsByMovie || {});
-            setCustomMovies(data.customMovies || []);
-            setCustomPosters(data.customPosters || {});
             setGroupCode(data.groupCode || '');
           } else {
             // New account: initialize with displayName & any local viewings
@@ -301,8 +296,6 @@ export default function App() {
                 profileName: initialName,
                 email: user.email || '',
                 viewingsByMovie,
-                customMovies,
-                customPosters,
                 groupCode: '',
                 updatedAt: Date.now(),
               },
@@ -316,6 +309,7 @@ export default function App() {
       } else {
         setAuthUser(null);
         setCloudReady(false);
+        setGroupData(null);
         setGroupMembers([]);
         setViewingFriendId(null);
       }
@@ -330,8 +324,6 @@ export default function App() {
     const payload = {
       profileName,
       viewingsByMovie,
-      customMovies,
-      customPosters,
       groupCode,
       updatedAt: Date.now(),
     };
@@ -347,9 +339,39 @@ export default function App() {
         console.error('Erreur sauvegarde Firestore:', err)
       );
     }
-  }, [profileName, viewingsByMovie, customMovies, customPosters, groupCode, userId, cloudReady]);
+  }, [profileName, viewingsByMovie, groupCode, userId, cloudReady]);
 
-  // 4. Listen to Group Members in real time
+  // 4a. Listen to Group Document in real time (name, leader, official members list)
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || !groupCode || !userId) {
+      setGroupData(null);
+      return;
+    }
+    const groupRef = doc(db, 'groups', groupCode);
+    const unsub = onSnapshot(
+      groupRef,
+      (snap) => {
+        if (!snap.exists()) {
+          setGroupData(null);
+          return;
+        }
+        const data = snap.data();
+        setGroupData(data);
+        // If current user was removed by the leader, exit group cleanly
+        if (Array.isArray(data.members) && !data.members.includes(userId)) {
+          setGroupCode('');
+          setViewingFriendId(null);
+          setGroupError('Tu as été retiré de ce groupe par le chef.');
+        }
+      },
+      (err) => {
+        console.error('Erreur écoute document groupe:', err);
+      }
+    );
+    return () => unsub();
+  }, [groupCode, userId]);
+
+  // 4b. Listen to Group Members in real time
   useEffect(() => {
     if (!isFirebaseConfigured || !db || !groupCode || !userId) {
       setGroupMembers([]);
@@ -429,6 +451,12 @@ export default function App() {
 
     setAuthLoading(true);
     try {
+      if (authMode !== 'reset') {
+        await setPersistence(
+          auth,
+          stayLoggedIn ? browserLocalPersistence : browserSessionPersistence
+        );
+      }
       if (authMode === 'register') {
         const cleanName = authUsername.trim();
         if (cleanName.length < 2) {
@@ -446,8 +474,6 @@ export default function App() {
               profileName: cleanName,
               email: authEmail.trim(),
               viewingsByMovie,
-              customMovies,
-              customPosters,
               groupCode: '',
               updatedAt: Date.now(),
             },
@@ -482,16 +508,22 @@ export default function App() {
     setViewingFriendId(null);
   }
 
-  // Combined movie list
-  const allMovies = useMemo(() => {
-    return [...MCU_MOVIES, ...customMovies];
-  }, [customMovies]);
+  // Official MCU movie list
+  const allMovies = MCU_MOVIES;
+
+  // Filter members to only those still in the group's official members list
+  const activeGroupMembers = useMemo(() => {
+    if (!groupData || !Array.isArray(groupData.members)) return groupMembers;
+    return groupMembers.filter((m) => groupData.members.includes(m.uid));
+  }, [groupMembers, groupData]);
+
+  const isGroupLeader = Boolean(groupData && userId && groupData.createdBy === userId);
 
   // Active dataset (mine or a friend's profile)
   const activeFriend = useMemo(() => {
     if (!viewingFriendId) return null;
-    return groupMembers.find((m) => m.uid === viewingFriendId) || null;
-  }, [viewingFriendId, groupMembers]);
+    return activeGroupMembers.find((m) => m.uid === viewingFriendId) || null;
+  }, [viewingFriendId, activeGroupMembers]);
 
   const activeViewingsMap = activeFriend
     ? activeFriend.viewingsByMovie || {}
@@ -499,11 +531,11 @@ export default function App() {
 
   // Group averages per movie
   const groupAveragesByMovie = useMemo(() => {
-    if (groupMembers.length === 0) return {};
+    if (activeGroupMembers.length === 0) return {};
     const result = {};
     for (const movie of allMovies) {
       const memberAverages = [];
-      for (const member of groupMembers) {
+      for (const member of activeGroupMembers) {
         const avg = getMovieAverage(member.viewingsByMovie?.[movie.id]);
         if (avg !== null) memberAverages.push(avg);
       }
@@ -516,7 +548,7 @@ export default function App() {
       }
     }
     return result;
-  }, [groupMembers, allMovies]);
+  }, [activeGroupMembers, allMovies]);
 
   // Filtered & sorted movies for Catalogue
   const filteredMovies = useMemo(() => {
@@ -583,7 +615,7 @@ export default function App() {
   // Group feed
   const groupFeed = useMemo(() => {
     const entries = [];
-    for (const member of groupMembers) {
+    for (const member of activeGroupMembers) {
       const map = member.viewingsByMovie || {};
       for (const [movieId, list] of Object.entries(map)) {
         const movie = allMovies.find((m) => m.id === movieId);
@@ -599,7 +631,7 @@ export default function App() {
       }
     }
     return entries.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 40);
-  }, [groupMembers, allMovies]);
+  }, [activeGroupMembers, allMovies]);
 
   // Stats
   const stats = useMemo(() => {
@@ -656,7 +688,7 @@ export default function App() {
   }, [selectedMovieId]);
 
   function getPosterForMovie(movie) {
-    return customPosters[movie.id] || movie.posterUrl || wikiPosters[movie.id] || null;
+    return movie.posterUrl || wikiPosters[movie.id] || null;
   }
 
   function startEditViewing(v) {
@@ -738,38 +770,8 @@ export default function App() {
     }
   }
 
-  function handleAddCustomMovie(e) {
-    e.preventDefault();
-    if (!customTitle.trim()) return;
-    const id = `custom-${Date.now()}`;
-    const newMovie = {
-      id,
-      title: customTitle.trim(),
-      year: Number(customYear) || 2024,
-      phase: 'Hors-MCU',
-      saga: 'Hors-MCU',
-      posterUrl: customPosterUrl.trim() || null,
-      gradient: 'from-red-950 via-zinc-800 to-zinc-950',
-    };
-    setCustomMovies((prev) => [...prev, newMovie]);
-    setCustomTitle('');
-    setCustomYear('2024');
-    setCustomPosterUrl('');
-    setShowAddMovieModal(false);
-  }
-
-  function handleSaveCustomPoster(e) {
-    e.preventDefault();
-    if (!editingPosterMovieId) return;
-    setCustomPosters((prev) => ({
-      ...prev,
-      [editingPosterMovieId]: posterUrlInput.trim(),
-    }));
-    setEditingPosterMovieId(null);
-    setPosterUrlInput('');
-  }
-
-  async function handleCreateGroup() {
+  async function handleCreateGroup(e) {
+    if (e) e.preventDefault();
     setGroupError('');
     if (!userId) {
       setShowAuthModal(true);
@@ -779,18 +781,52 @@ export default function App() {
       setGroupError('Configure Firebase pour activer les groupes en ligne.');
       return;
     }
+    const cleanGroupName = newGroupName.trim() || 'Mon groupe MCU';
     const code = generateGroupCode();
     try {
       await setDoc(doc(db, 'groups', code), {
         code,
+        name: cleanGroupName,
         createdBy: userId,
         createdAt: Date.now(),
         members: [userId],
       });
       setGroupCode(code);
+      setNewGroupName('');
     } catch (err) {
       setGroupError('Impossible de créer le groupe : ' + err.message);
     }
+  }
+
+  async function handleKickMember(memberUid) {
+    setGroupError('');
+    if (!isGroupLeader || !groupCode || !db || memberUid === userId) return;
+    try {
+      await updateDoc(doc(db, 'groups', groupCode), {
+        members: arrayRemove(memberUid),
+      });
+      setConfirmingKickId(null);
+      if (viewingFriendId === memberUid) {
+        setViewingFriendId(null);
+      }
+    } catch (err) {
+      setGroupError('Impossible de retirer ce membre : ' + err.message);
+    }
+  }
+
+  async function handleLeaveGroup() {
+    if (groupCode && userId && db) {
+      try {
+        await updateDoc(doc(db, 'groups', groupCode), {
+          members: arrayRemove(userId),
+        });
+      } catch {
+        // ignore
+      }
+    }
+    setGroupCode('');
+    setGroupData(null);
+    setViewingFriendId(null);
   }
 
   async function handleJoinGroup(e) {
@@ -876,13 +912,7 @@ export default function App() {
               </button>
             )}
 
-            <button
-              onClick={() => setShowAddMovieModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition shadow-md shadow-red-900/30"
-            >
-              <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">Film Hors-MCU</span>
-            </button>
+
           </div>
         </div>
 
@@ -985,7 +1015,6 @@ export default function App() {
                     Phase {p}
                   </option>
                 ))}
-                <option value="hors-mcu">Hors-MCU</option>
               </select>
 
               <select
@@ -1064,19 +1093,7 @@ export default function App() {
                           </span>
                         )}
 
-                        {!activeFriend && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingPosterMovieId(movie.id);
-                              setPosterUrlInput(customPosters[movie.id] || '');
-                            }}
-                            title="Personnaliser l'URL du poster"
-                            className="p-1.5 rounded-lg bg-zinc-950/75 hover:bg-zinc-800 text-zinc-300 opacity-0 group-hover:opacity-100 transition"
-                          >
-                            <ImageIcon className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+
                       </div>
                     </div>
 
@@ -1086,7 +1103,7 @@ export default function App() {
                       </h3>
                       <div className="flex items-center justify-between text-[11px] text-zinc-400">
                         <span>{movie.year}</span>
-                        {groupAvg && groupMembers.length > 1 && (
+                        {groupAvg && activeGroupMembers.length > 1 && (
                           <span className="text-indigo-300 flex items-center gap-1">
                             <Users className="w-3 h-3" /> {formatRating(groupAvg.avg)}
                           </span>
@@ -1174,7 +1191,7 @@ export default function App() {
                           </p>
                         </div>
                         <div className="flex items-center gap-3">
-                          {groupAvg && groupMembers.length > 1 && (
+                          {groupAvg && activeGroupMembers.length > 1 && (
                             <span className="hidden sm:inline-flex items-center gap-1 text-xs text-indigo-300 bg-indigo-950/60 px-2 py-1 rounded-full border border-indigo-800/50">
                               <Users className="w-3 h-3" /> {formatRating(groupAvg.avg)}/10
                             </span>
@@ -1392,6 +1409,19 @@ export default function App() {
 
                     {groupCode ? (
                       <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-[11px] text-zinc-400">Nom du groupe</p>
+                            <p className="text-base font-black text-zinc-100 flex items-center gap-1.5">
+                              {groupData?.name || 'Groupe MCU'}
+                              {isGroupLeader && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                                  <Crown className="w-3 h-3" /> Chef
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                        </div>
                         <p className="text-xs text-zinc-400">Code de ton groupe (partage-le à tes amis) :</p>
                         <div className="flex items-center gap-2">
                           <div className="flex-1 font-mono text-lg font-black tracking-widest bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-2.5 text-center text-red-400">
@@ -1409,10 +1439,7 @@ export default function App() {
                           </button>
                         </div>
                         <button
-                          onClick={() => {
-                            setGroupCode('');
-                            setViewingFriendId(null);
-                          }}
+                          onClick={handleLeaveGroup}
                           className="text-xs text-zinc-500 hover:text-red-400 underline"
                         >
                           Quitter ce groupe
@@ -1420,12 +1447,26 @@ export default function App() {
                       </div>
                     ) : (
                       <div className="space-y-3">
-                        <button
-                          onClick={handleCreateGroup}
-                          className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition"
-                        >
-                          Créer un nouveau groupe d'amis
-                        </button>
+                        <form onSubmit={handleCreateGroup} className="space-y-2">
+                          <input
+                            type="text"
+                            value={newGroupName}
+                            onChange={(e) => setNewGroupName(e.target.value)}
+                            placeholder="Nom de ton groupe (ex: Les Avengers du Dimanche)"
+                            className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-xs focus:outline-none focus:border-red-500"
+                          />
+                          <button
+                            type="submit"
+                            className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition"
+                          >
+                            Créer un nouveau groupe d'amis
+                          </button>
+                        </form>
+                        <div className="relative flex items-center py-1">
+                          <div className="flex-grow border-t border-zinc-800"></div>
+                          <span className="shrink mx-2 text-[10px] text-zinc-500 uppercase">ou rejoindre</span>
+                          <div className="flex-grow border-t border-zinc-800"></div>
+                        </div>
                         <form onSubmit={handleJoinGroup} className="flex gap-2">
                           <input
                             type="text"
@@ -1450,42 +1491,79 @@ export default function App() {
                   {/* Members list */}
                   <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-4">
                     <h3 className="font-bold text-sm flex items-center gap-2">
-                      <Users className="w-4 h-4 text-indigo-400" /> Membres du groupe ({groupMembers.length})
+                      <Users className="w-4 h-4 text-indigo-400" /> Membres du groupe ({activeGroupMembers.length})
                     </h3>
-                    {groupMembers.length === 0 ? (
+                    {activeGroupMembers.length === 0 ? (
                       <p className="text-xs text-zinc-500">
                         Crée ou rejoins un groupe pour voir les profils et moyennes de tes amis.
                       </p>
                     ) : (
                       <div className="space-y-2">
-                        {groupMembers.map((member) => {
+                        {activeGroupMembers.map((member) => {
                           const count = Object.values(member.viewingsByMovie || {}).reduce(
                             (a, l) => a + l.length,
                             0
                           );
                           const isMe = member.uid === userId;
+                          const isLeaderMember = groupData?.createdBy === member.uid;
                           return (
                             <div
                               key={member.uid}
-                              className="flex items-center justify-between p-3 rounded-xl bg-zinc-950/70 border border-zinc-800"
+                              className="flex items-center justify-between gap-2 p-3 rounded-xl bg-zinc-950/70 border border-zinc-800"
                             >
-                              <div>
-                                <p className="text-sm font-bold">
-                                  {member.profileName || 'Anonyme'}{' '}
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold flex items-center gap-1.5 flex-wrap">
+                                  <span className="truncate">{member.profileName || 'Anonyme'}</span>
+                                  {isLeaderMember && (
+                                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                                      <Crown className="w-2.5 h-2.5" /> Chef
+                                    </span>
+                                  )}
                                   {isMe && <span className="text-[10px] text-red-400">(Toi)</span>}
                                 </p>
                                 <p className="text-xs text-zinc-400">{count} visionnements</p>
                               </div>
                               {!isMe && (
-                                <button
-                                  onClick={() => {
-                                    setViewingFriendId(member.uid);
-                                    setActiveTab('catalogue');
-                                  }}
-                                  className="px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 text-xs font-semibold border border-indigo-500/30"
-                                >
-                                  Voir son profil
-                                </button>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <button
+                                    onClick={() => {
+                                      setViewingFriendId(member.uid);
+                                      setActiveTab('catalogue');
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 text-xs font-semibold border border-indigo-500/30"
+                                  >
+                                    Voir profil
+                                  </button>
+                                  {isGroupLeader && (
+                                    confirmingKickId === member.uid ? (
+                                      <div className="flex items-center gap-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleKickMember(member.uid)}
+                                          className="px-2 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold transition"
+                                        >
+                                          Retirer ?
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setConfirmingKickId(null)}
+                                          className="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-semibold transition"
+                                        >
+                                          Annuler
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmingKickId(member.uid)}
+                                        title="Retirer du groupe"
+                                        className="p-1.5 rounded-lg bg-zinc-900 hover:bg-red-950/60 border border-zinc-800 hover:border-red-800/60 text-zinc-400 hover:text-red-400 transition"
+                                      >
+                                        <UserMinus className="w-3.5 h-3.5" />
+                                      </button>
+                                    )
+                                  )}
+                                </div>
                               )}
                             </div>
                           );
@@ -1616,21 +1694,32 @@ export default function App() {
               </div>
 
               {authMode !== 'reset' && (
-                <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Mot de passe</label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="password"
-                      required
-                      minLength={6}
-                      value={authPassword}
-                      onChange={(e) => setAuthPassword(e.target.value)}
-                      placeholder="Minimum 6 caractères"
-                      className="w-full pl-9 pr-3 py-2.5 bg-zinc-900 border border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-red-500"
-                    />
+                <>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1">Mot de passe</label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        value={authPassword}
+                        onChange={(e) => setAuthPassword(e.target.value)}
+                        placeholder="Minimum 6 caractères"
+                        className="w-full pl-9 pr-3 py-2.5 bg-zinc-900 border border-zinc-800 rounded-xl text-sm focus:outline-none focus:border-red-500"
+                      />
+                    </div>
                   </div>
-                </div>
+                  <label className="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={stayLoggedIn}
+                      onChange={(e) => setStayLoggedIn(e.target.checked)}
+                      className="accent-red-600 rounded"
+                    />
+                    Rester connecté sur cet appareil
+                  </label>
+                </>
               )}
 
               {authError && (
@@ -1728,7 +1817,7 @@ export default function App() {
 
                 <div className="flex flex-wrap items-center gap-2 mt-3">
                   <RatingBadge value={getMovieAverage(activeViewingsMap[selectedMovie.id])} size="lg" />
-                  {groupAveragesByMovie[selectedMovie.id] && groupMembers.length > 1 && (
+                  {groupAveragesByMovie[selectedMovie.id] && activeGroupMembers.length > 1 && (
                     <span className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-indigo-950/70 border border-indigo-700/50 text-indigo-300 font-semibold">
                       <Users className="w-3.5 h-3.5" />
                       Moyenne groupe : {formatRating(groupAveragesByMovie[selectedMovie.id].avg)}/10
@@ -1967,12 +2056,12 @@ export default function App() {
                 )}
               </div>
 
-              {groupMembers.length > 1 && (
+              {activeGroupMembers.length > 1 && (
                 <div className="space-y-2 pt-2 border-t border-zinc-800">
                   <h3 className="text-sm font-bold flex items-center gap-2">
                     <Users className="w-4 h-4 text-indigo-400" /> Avis du groupe
                   </h3>
-                  {groupMembers
+                  {activeGroupMembers
                     .filter((m) => m.uid !== userId && (m.viewingsByMovie?.[selectedMovie.id]?.length || 0) > 0)
                     .map((m) => {
                       const list = m.viewingsByMovie[selectedMovie.id];
@@ -2000,96 +2089,6 @@ export default function App() {
         </div>
       )}
 
-      {/* ADD CUSTOM MOVIE MODAL */}
-      {showAddMovieModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setShowAddMovieModal(false)}
-        >
-          <form
-            onSubmit={handleAddCustomMovie}
-            onClick={(e) => e.stopPropagation()}
-            className="bg-zinc-950 border border-zinc-800 rounded-2xl max-w-md w-full p-5 space-y-4"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-base">Ajouter un film Hors-MCU</h3>
-              <button type="button" onClick={() => setShowAddMovieModal(false)}>
-                <X className="w-5 h-5 text-zinc-400" />
-              </button>
-            </div>
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Titre du film</label>
-              <input
-                type="text"
-                required
-                value={customTitle}
-                onChange={(e) => setCustomTitle(e.target.value)}
-                placeholder="ex: Spider-Man 2 (2004), Logan, X-Men..."
-                className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Année</label>
-              <input
-                type="number"
-                value={customYear}
-                onChange={(e) => setCustomYear(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">URL du poster (optionnel)</label>
-              <input
-                type="url"
-                value={customPosterUrl}
-                onChange={(e) => setCustomPosterUrl(e.target.value)}
-                placeholder="https://..."
-                className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold"
-            >
-              Ajouter au catalogue
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* CUSTOM POSTER MODAL */}
-      {editingPosterMovieId && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setEditingPosterMovieId(null)}
-        >
-          <form
-            onSubmit={handleSaveCustomPoster}
-            onClick={(e) => e.stopPropagation()}
-            className="bg-zinc-950 border border-zinc-800 rounded-2xl max-w-md w-full p-5 space-y-4"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-sm">Personnaliser le poster</h3>
-              <button type="button" onClick={() => setEditingPosterMovieId(null)}>
-                <X className="w-5 h-5 text-zinc-400" />
-              </button>
-            </div>
-            <input
-              type="url"
-              value={posterUrlInput}
-              onChange={(e) => setPosterUrlInput(e.target.value)}
-              placeholder="Colle l'URL d'une image (laisse vide pour réinitialiser)"
-              className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-sm"
-            />
-            <button
-              type="submit"
-              className="w-full py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold"
-            >
-              Enregistrer
-            </button>
-          </form>
-        </div>
-      )}
     </div>
   );
 }
