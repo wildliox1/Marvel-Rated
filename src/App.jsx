@@ -41,6 +41,8 @@ import {
   LayoutGrid,
   List,
   ArrowLeftRight,
+  Flame,
+  Clock,
 } from 'lucide-react';
 import {
   doc,
@@ -370,6 +372,37 @@ const SHORT_FRANCHISE = {
 const MCU_ALL_ITEMS = [...MCU_MOVIES, ...MCU_SERIES_SEASONS];
 const NON_MCU_ALL_ITEMS = [...NON_MCU_MOVIES, ...NON_MCU_SERIES_SEASONS];
 
+const UPCOMING_TITLES = [
+  {
+    id: 'spiderverse-3',
+    title: 'Spider-Man: Beyond the Spider-Verse',
+    year: 2027,
+    phase: 'Hors-MCU',
+    saga: 'Legacy',
+    type: 'movie',
+    universe: 'non-mcu',
+    franchise: 'Spider-Verse',
+    category: 'non-mcu-movie',
+    upcoming: true,
+    wiki: 'Spider-Man:_Beyond_the_Spider-Verse',
+    gradient: 'from-violet-800 via-fuchsia-950 to-zinc-950',
+  },
+  {
+    id: 'avengers-6',
+    title: 'Avengers: Secret Wars',
+    year: 2027,
+    phase: 6,
+    saga: 'Multiverse',
+    type: 'movie',
+    universe: 'mcu',
+    franchise: 'MCU',
+    category: 'mcu-movie',
+    upcoming: true,
+    wiki: 'Avengers:_Secret_Wars',
+    gradient: 'from-amber-800 via-red-950 to-zinc-950',
+  },
+];
+
 function generateGroupCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = 'MCU-';
@@ -595,6 +628,43 @@ function RatingBadge({ value, size = 'md' }) {
   );
 }
 
+function getHypeTierLabel(level) {
+  if (level === null || level === undefined || Number.isNaN(level)) return '';
+  if (level >= 10) return 'Hype absolue !';
+  if (level >= 8.5) return 'Méga hypé !';
+  if (level >= 7) return 'Très hypé';
+  if (level >= 5) return 'Hâte modérée';
+  if (level >= 2.5) return 'Curieux sans plus';
+  return 'Peu d’attente';
+}
+
+function getHypeBadgeClass(value) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return 'bg-zinc-900 text-zinc-400 border-zinc-700';
+  }
+  if (value >= 8.5) return 'bg-orange-500/20 text-orange-200 border-orange-400/50';
+  if (value >= 6.5) return 'bg-amber-500/20 text-amber-200 border-amber-500/45';
+  if (value >= 4) return 'bg-yellow-500/15 text-yellow-200 border-yellow-500/35';
+  return 'bg-zinc-800 text-zinc-300 border-zinc-700';
+}
+
+function HypeBadge({ value, size = 'md' }) {
+  if (value === null || value === undefined || Number.isNaN(value)) return null;
+  const sizing =
+    size === 'lg'
+      ? 'text-base px-3 py-1 font-bold'
+      : size === 'sm'
+      ? 'text-xs px-1.5 py-0.5 font-semibold'
+      : 'text-xs px-2 py-0.5 font-bold';
+
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full border ${getHypeBadgeClass(value)} ${sizing}`}>
+      <Flame className="w-3 h-3 fill-current" />
+      Hype {formatRating(value)}/10
+    </span>
+  );
+}
+
 function StatKpiCard({ label, value, sub, accent = 'text-zinc-100' }) {
   return (
     <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4">
@@ -720,6 +790,7 @@ export default function App() {
   const [avatar, setAvatar] = useState('');
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [viewingsByMovie, setViewingsByMovie] = useState({});
+  const [hypeByMovie, setHypeByMovie] = useState({});
   const [groupCode, setGroupCode] = useState(''); // currently active group
   const [groupCodes, setGroupCodes] = useState([]); // all joined/created groups
 
@@ -781,6 +852,12 @@ export default function App() {
   // Modals
   const [selectedMovieId, setSelectedMovieId] = useState(null);
   const [selectedSeriesId, setSelectedSeriesId] = useState(null);
+  const [selectedUpcomingId, setSelectedUpcomingId] = useState(null);
+
+  // Hype form inside Upcoming Modal
+  const [newHypeLevel, setNewHypeLevel] = useState(8);
+  const [newHypeNotes, setNewHypeNotes] = useState('');
+  const [hypeSavedToast, setHypeSavedToast] = useState('');
 
   // Viewing form inside Movie/Series Modal
   const [editingViewingId, setEditingViewingId] = useState(null);
@@ -796,6 +873,7 @@ export default function App() {
   const ownedUsernameKeyRef = useRef('');
   const isRegisteringRef = useRef(false);
   const profileToastTimerRef = useRef(null);
+  const hypeToastTimerRef = useRef(null);
   const userId = authUser?.uid || null;
 
   function showProfileToast(msg) {
@@ -813,7 +891,9 @@ export default function App() {
   useEffect(() => {
     function handleKeyDown(e) {
       if (e.key === 'Escape') {
-        if (selectedMovieId) {
+        if (selectedUpcomingId) {
+          setSelectedUpcomingId(null);
+        } else if (selectedMovieId) {
           setSelectedMovieId(null);
           setSelectedSeriesId(null);
         } else if (selectedSeriesId) {
@@ -825,11 +905,12 @@ export default function App() {
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedMovieId, selectedSeriesId, showAuthModal]);
+  }, [selectedUpcomingId, selectedMovieId, selectedSeriesId, showAuthModal]);
 
   useEffect(() => {
     return () => {
       if (profileToastTimerRef.current) clearTimeout(profileToastTimerRef.current);
+      if (hypeToastTimerRef.current) clearTimeout(hypeToastTimerRef.current);
     };
   }, []);
 
@@ -844,6 +925,7 @@ export default function App() {
         }
         if (saved.avatar && AVATAR_MAP[saved.avatar]) setAvatar(saved.avatar);
         if (saved.viewingsByMovie) setViewingsByMovie(saved.viewingsByMovie);
+        if (saved.hypeByMovie && typeof saved.hypeByMovie === 'object') setHypeByMovie(saved.hypeByMovie);
         const codes = normalizeGroupCodes(saved.groupCodes, saved.groupCode);
         setGroupCodes(codes);
         if (saved.groupCode && codes.includes(String(saved.groupCode).toUpperCase())) {
@@ -882,6 +964,7 @@ export default function App() {
             setProfileNameInput(resolvedName);
             setAvatar(data.avatar && AVATAR_MAP[data.avatar] ? data.avatar : '');
             setViewingsByMovie(data.viewingsByMovie || {});
+            setHypeByMovie(data.hypeByMovie && typeof data.hypeByMovie === 'object' ? data.hypeByMovie : {});
             const codes = normalizeGroupCodes(data.groupCodes, data.groupCode);
             setGroupCodes(codes);
             const active =
@@ -925,6 +1008,7 @@ export default function App() {
                 avatar: avatar || '',
                 email: user.email || '',
                 viewingsByMovie,
+                hypeByMovie,
                 groupCode: '',
                 groupCodes: [],
                 updatedAt: Date.now(),
@@ -975,6 +1059,7 @@ export default function App() {
       profileName,
       avatar,
       viewingsByMovie,
+      hypeByMovie,
       groupCode,
       groupCodes,
       updatedAt: Date.now(),
@@ -991,7 +1076,7 @@ export default function App() {
         console.error('Erreur sauvegarde Firestore:', err)
       );
     }
-  }, [profileName, avatar, viewingsByMovie, groupCode, groupCodes, userId, cloudReady]);
+  }, [profileName, avatar, viewingsByMovie, hypeByMovie, groupCode, groupCodes, userId, cloudReady]);
 
   // 4a. Listen to ALL joined Group Documents in real time (name, leader, exact member count)
   const groupCodesKey = groupCodes.join('|');
@@ -1099,7 +1184,7 @@ export default function App() {
     const uniqueMissingSlugs = [];
     const seen = new Set();
 
-    for (const item of ALL_TITLES) {
+    for (const item of [...ALL_TITLES, ...UPCOMING_TITLES]) {
       if (!item.wiki || seen.has(item.wiki)) continue;
       seen.add(item.wiki);
       if (!wikiPosters[item.wiki] && !wikiPosters[item.id]) {
@@ -1229,6 +1314,7 @@ export default function App() {
                   avatar: avatar || '',
                   email: authEmail.trim(),
                   viewingsByMovie,
+                  hypeByMovie,
                   groupCode: '',
                   groupCodes: [],
                   updatedAt: Date.now(),
@@ -1299,6 +1385,7 @@ export default function App() {
     setGroupsByCode({});
     setGroupMembers([]);
     setViewingFriendId(null);
+    setSelectedUpcomingId(null);
     ownedUsernameKeyRef.current = '';
     setAvatar('');
     setShowAvatarPicker(false);
@@ -1339,6 +1426,7 @@ export default function App() {
           profileName: (isMe ? profileName : member.profileName) || 'Anonyme',
           avatar: isMe ? avatar : member.avatar || '',
           viewingsByMovie: isMe ? viewingsByMovie : member.viewingsByMovie || {},
+          hypeByMovie: isMe ? hypeByMovie : member.hypeByMovie || {},
           isMe,
           isLeader: Boolean(groupData && groupData.createdBy === member.uid),
         };
@@ -1348,7 +1436,7 @@ export default function App() {
         if (a.isLeader !== b.isLeader) return a.isLeader ? -1 : 1;
         return a.profileName.localeCompare(b.profileName, 'fr');
       });
-  }, [activeGroupMembers, userId, profileName, avatar, viewingsByMovie, groupData]);
+  }, [activeGroupMembers, userId, profileName, avatar, viewingsByMovie, hypeByMovie, groupData]);
 
   const activeGroupMemberCount =
     groupData && Array.isArray(groupData.members)
@@ -1365,6 +1453,43 @@ export default function App() {
   const activeViewingsMap = activeFriend
     ? activeFriend.viewingsByMovie || {}
     : viewingsByMovie;
+
+  const activeHypeMap = activeFriend
+    ? activeFriend.hypeByMovie || {}
+    : hypeByMovie;
+
+  const groupHypeByMovie = useMemo(() => {
+    if (normalizedGroupMembers.length === 0) return {};
+    const result = {};
+    for (const item of UPCOMING_TITLES) {
+      const levels = [];
+      const byUid = {};
+      for (const member of normalizedGroupMembers) {
+        const entry = member.hypeByMovie?.[item.id];
+        if (entry && entry.level !== null && entry.level !== undefined && !Number.isNaN(Number(entry.level))) {
+          const lvl = Number(entry.level);
+          levels.push(lvl);
+          byUid[member.uid] = {
+            level: lvl,
+            notes: entry.notes || '',
+            updatedAt: entry.updatedAt || 0,
+          };
+        }
+      }
+      if (levels.length > 0) {
+        const sum = levels.reduce((a, b) => a + b, 0);
+        result[item.id] = {
+          avg: Math.round((sum / levels.length) * 10) / 10,
+          count: levels.length,
+          min: Math.min(...levels),
+          max: Math.max(...levels),
+          spread: Math.round((Math.max(...levels) - Math.min(...levels)) * 10) / 10,
+          byUid,
+        };
+      }
+    }
+    return result;
+  }, [normalizedGroupMembers]);
 
   // Helper to get items matching a scope key
   function getItemsByScope(scope) {
@@ -1452,6 +1577,13 @@ export default function App() {
         ...franchises.map((f) => ({ value: `fr-${f}`, label: f })),
       ];
     }
+    if (catalogCategory === 'upcoming') {
+      return [
+        { value: 'all', label: 'Tous les univers' },
+        { value: 'uni-mcu', label: 'MCU (Phase 6)' },
+        { value: 'uni-non-mcu', label: 'Hors-MCU (Spider-Verse)' },
+      ];
+    }
     return [
       { value: 'all', label: 'Tout univers / type' },
       { value: 'uni-mcu', label: 'MCU complet (Films + Séries)' },
@@ -1491,6 +1623,7 @@ export default function App() {
       'non-mcu-movie': countUnique(NON_MCU_MOVIES),
       'non-mcu-series': countUnique(NON_MCU_SERIES_SEASONS),
       'all': countUnique(ALL_TITLES),
+      'upcoming': UPCOMING_TITLES.length,
     };
   }, []);
 
@@ -1652,6 +1785,66 @@ export default function App() {
       return 0;
     });
   }, [catalogCategory, searchQuery, subFilter, statusFilter, sortBy, activeViewingsMap, groupAveragesByMovie, allSeasonsBySeriesId]);
+
+  // Filtered & sorted Upcoming (2027) titles — hype only, no ratings/viewings
+  const upcomingCatalogItems = useMemo(() => {
+    if (
+      catalogCategory !== 'upcoming' &&
+      catalogCategory !== 'mcu-movie' &&
+      catalogCategory !== 'non-mcu-movie' &&
+      catalogCategory !== 'all'
+    ) {
+      return [];
+    }
+    if (catalogCategory !== 'upcoming' && (statusFilter === 'seen' || statusFilter === 'rewatched')) {
+      return [];
+    }
+
+    return UPCOMING_TITLES.filter((m) => {
+      if (catalogCategory === 'mcu-movie' && m.category !== 'mcu-movie') return false;
+      if (catalogCategory === 'non-mcu-movie' && m.category !== 'non-mcu-movie') return false;
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchTitle = m.title.toLowerCase().includes(q);
+        const matchFranchise = (m.franchise || '').toLowerCase().includes(q);
+        const matchYear = String(m.year).includes(q);
+        const matchSoon = 'prochainement'.includes(q) || 'hype'.includes(q);
+        if (!matchTitle && !matchFranchise && !matchYear && !matchSoon) return false;
+      }
+
+      if (subFilter !== 'all') {
+        if (subFilter.startsWith('phase-')) {
+          if (String(m.phase) !== subFilter.replace('phase-', '')) return false;
+        } else if (subFilter.startsWith('saga-')) {
+          if (m.saga !== subFilter.replace('saga-', '')) return false;
+        } else if (subFilter.startsWith('fr-')) {
+          if (m.franchise !== subFilter.replace('fr-', '')) return false;
+        } else if (subFilter.startsWith('uni-')) {
+          if (m.universe !== subFilter.replace('uni-', '')) return false;
+        } else if (subFilter === 'type-series') {
+          return false;
+        }
+      }
+
+      if (catalogCategory === 'upcoming') {
+        const hasHype = activeHypeMap[m.id] !== undefined && activeHypeMap[m.id] !== null;
+        if (statusFilter === 'hyped' && !hasHype) return false;
+        if (statusFilter === 'no-hype' && hasHype) return false;
+      }
+
+      return true;
+    }).sort((a, b) => {
+      if (sortBy === 'rating-desc' || sortBy === 'hype-desc') {
+        const ha = activeHypeMap[a.id]?.level ?? -1;
+        const hb = activeHypeMap[b.id]?.level ?? -1;
+        return hb - ha;
+      }
+      if (sortBy === 'year-desc') return b.year - a.year;
+      if (sortBy === 'year-asc') return a.year - b.year;
+      return 0;
+    });
+  }, [catalogCategory, searchQuery, subFilter, statusFilter, sortBy, activeHypeMap]);
 
   // Ranked items for Classement Top
   const rankedMovies = useMemo(() => {
@@ -2230,6 +2423,20 @@ export default function App() {
   }, [activeViewingsMap, normalizedGroupMembers, groupAveragesByMovie, activeFriend, userId]);
 
   const selectedMovie = ALL_TITLES.find((m) => m.id === selectedMovieId) || null;
+  const selectedUpcoming = UPCOMING_TITLES.find((m) => m.id === selectedUpcomingId) || null;
+
+  useEffect(() => {
+    setHypeSavedToast('');
+    if (!selectedUpcomingId) return;
+    const existing = activeHypeMap[selectedUpcomingId];
+    if (existing && existing.level !== null && existing.level !== undefined) {
+      setNewHypeLevel(Number(existing.level));
+      setNewHypeNotes(existing.notes || '');
+    } else {
+      setNewHypeLevel(8);
+      setNewHypeNotes('');
+    }
+  }, [selectedUpcomingId, activeFriend?.uid, userId]);
 
   const selectedSeries = useMemo(() => {
     if (!selectedSeriesId) return null;
@@ -2341,6 +2548,112 @@ export default function App() {
     setNewTags([]);
     setNewHasDate(false);
     setNewDate(new Date().toISOString().slice(0, 10));
+  }
+
+  function handleSaveHype(e) {
+    e.preventDefault();
+    if (!selectedUpcoming) return;
+    const entry = {
+      level: Number(newHypeLevel),
+      notes: newHypeNotes.trim(),
+      updatedAt: Date.now(),
+    };
+    setHypeByMovie((prev) => ({
+      ...prev,
+      [selectedUpcoming.id]: entry,
+    }));
+    if (hypeToastTimerRef.current) clearTimeout(hypeToastTimerRef.current);
+    setHypeSavedToast('Hype enregistrée !');
+    hypeToastTimerRef.current = setTimeout(() => setHypeSavedToast(''), 2500);
+  }
+
+  function handleRemoveHype(movieId) {
+    setHypeByMovie((prev) => {
+      const next = { ...prev };
+      delete next[movieId];
+      return next;
+    });
+    setNewHypeLevel(8);
+    setNewHypeNotes('');
+    if (hypeToastTimerRef.current) clearTimeout(hypeToastTimerRef.current);
+    setHypeSavedToast('Hype retirée.');
+    hypeToastTimerRef.current = setTimeout(() => setHypeSavedToast(''), 2000);
+  }
+
+  function renderUpcomingCard(item) {
+    const poster = getPosterForMovie(item);
+    const myHype = activeHypeMap[item.id] || null;
+    const gHype = groupHypeByMovie[item.id] || null;
+    return (
+      <div
+        key={item.id}
+        onClick={() => {
+          setSelectedMovieId(null);
+          setSelectedSeriesId(null);
+          setSelectedUpcomingId(item.id);
+        }}
+        className="group relative rounded-xl overflow-hidden bg-zinc-900 border border-amber-500/40 hover:border-amber-400/80 transition-all cursor-pointer flex flex-col shadow-lg hover:shadow-amber-950/30 hover:-translate-y-0.5"
+      >
+        <div className={`relative aspect-[2/3] bg-gradient-to-br ${item.gradient} overflow-hidden`}>
+          {poster ? (
+            <img
+              src={poster}
+              alt={item.title}
+              loading="lazy"
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            />
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center">
+              <Flame className="w-9 h-9 text-amber-300/45 mb-2" />
+              <span className="text-xs font-black text-white/90 line-clamp-3">
+                {item.title}
+              </span>
+            </div>
+          )}
+
+          <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-zinc-950 via-zinc-950/65 to-transparent" />
+
+          <div className="absolute top-2 left-2 right-2 flex items-start justify-between gap-1">
+            <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-500/90 text-zinc-950 shadow">
+              <Clock className="w-2.5 h-2.5" />
+              PROCHAINEMENT
+            </span>
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-zinc-950/85 backdrop-blur text-amber-200 border border-amber-500/35">
+              {item.year}
+            </span>
+          </div>
+
+          <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1">
+            {myHype ? (
+              <HypeBadge value={myHype.level} size="sm" />
+            ) : (
+              <span className="text-[10px] text-amber-200 bg-zinc-950/85 border border-amber-500/35 px-2 py-0.5 rounded-full font-semibold">
+                Définir ma hype
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="p-2.5 flex-1 flex flex-col justify-between gap-1">
+          <h3 className="text-xs font-bold text-zinc-100 line-clamp-2 leading-snug">
+            {item.title}
+          </h3>
+          {myHype?.notes && (
+            <p className="text-[10px] text-amber-200/75 italic line-clamp-1">
+              « {myHype.notes} »
+            </p>
+          )}
+          <div className="flex items-center justify-between text-[11px] text-zinc-400">
+            <span className="truncate">{item.universe === 'mcu' ? `MCU · Phase ${item.phase}` : item.franchise}</span>
+            {gHype && normalizedGroupMembers.length > 1 && (
+              <span className="text-amber-300 flex items-center gap-1 shrink-0 font-semibold">
+                <Users className="w-3 h-3" /> {formatRating(gHype.avg)}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    );
   }
 
   function handleDeleteViewing(movieId, viewingId) {
@@ -2781,23 +3094,42 @@ export default function App() {
                 { id: 'non-mcu-movie', label: 'Films Hors-MCU', count: categoryCardCounts['non-mcu-movie'], title: `${NON_MCU_MOVIES.length} films Hors-MCU`, icon: Film },
                 { id: 'non-mcu-series', label: 'Séries Hors-MCU', count: categoryCardCounts['non-mcu-series'], title: `${categoryCardCounts['non-mcu-series']} séries (${NON_MCU_SERIES_SEASONS.length} saisons)`, icon: Tv },
                 { id: 'all', label: 'Tout', count: categoryCardCounts['all'], title: `${categoryCardCounts['all']} cartes (${ALL_TITLES.length} films/saisons)`, icon: Layers },
+                { id: 'upcoming', label: 'Prochainement', count: categoryCardCounts['upcoming'], title: `${UPCOMING_TITLES.length} films à venir (2027) — hype seulement`, icon: Flame },
               ].map((cat) => {
                 const Icon = cat.icon;
                 const active = catalogCategory === cat.id;
+                const isUpcomingPill = cat.id === 'upcoming';
                 return (
                   <button
                     key={cat.id}
                     title={cat.title}
-                    onClick={() => setCatalogCategory(cat.id)}
+                    onClick={() => {
+                      const wasUpcoming = catalogCategory === 'upcoming';
+                      setCatalogCategory(cat.id);
+                      if (cat.id === 'upcoming' || wasUpcoming) {
+                        setStatusFilter('all');
+                        setSortBy('release');
+                      }
+                    }}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
                       active
-                        ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
+                        ? isUpcomingPill
+                          ? 'bg-amber-400 text-zinc-950 border-amber-400'
+                          : 'bg-zinc-100 text-zinc-950 border-zinc-100'
+                        : isUpcomingPill
+                        ? 'bg-amber-950/35 text-amber-300 border-amber-700/50 hover:border-amber-500/70 hover:bg-amber-950/60'
                         : 'bg-zinc-900/70 text-zinc-300 border-zinc-800 hover:border-zinc-700 hover:bg-zinc-800'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
                     {cat.label}
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${active ? 'bg-zinc-950/15 text-zinc-900' : 'bg-zinc-800 text-zinc-400'}`}>
+                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                      active
+                        ? 'bg-zinc-950/15 text-zinc-900'
+                        : isUpcomingPill
+                        ? 'bg-amber-500/20 text-amber-200'
+                        : 'bg-zinc-800 text-zinc-400'
+                    }`}>
                       {cat.count}
                     </span>
                   </button>
@@ -2835,10 +3167,20 @@ export default function App() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-xs font-medium focus:outline-none focus:border-red-500"
               >
-                <option value="all">Tous les statuts</option>
-                <option value="seen">Vus</option>
-                <option value="unseen">Pas encore vus</option>
-                <option value="rewatched">Revus (2+ fois)</option>
+                {catalogCategory === 'upcoming' ? (
+                  <>
+                    <option value="all">Tous les titres</option>
+                    <option value="hyped">Avec hype définie</option>
+                    <option value="no-hype">Sans hype encore</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="all">Tous les statuts</option>
+                    <option value="seen">Vus</option>
+                    <option value="unseen">Pas encore vus</option>
+                    <option value="rewatched">Revus (2+ fois)</option>
+                  </>
+                )}
               </select>
 
               <select
@@ -2846,15 +3188,44 @@ export default function App() {
                 onChange={(e) => setSortBy(e.target.value)}
                 className="px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-xs font-medium focus:outline-none focus:border-red-500"
               >
-                <option value="release">Ordre du catalogue</option>
-                <option value="rating-desc">Meilleure moyenne</option>
-                <option value="views-desc">Plus revus</option>
-                <option value="year-desc">Plus récents</option>
-                <option value="year-asc">Plus anciens</option>
+                {catalogCategory === 'upcoming' ? (
+                  <>
+                    <option value="release">Ordre du catalogue</option>
+                    <option value="hype-desc">Plus grosse hype</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="release">Ordre du catalogue</option>
+                    <option value="rating-desc">Meilleure moyenne</option>
+                    <option value="views-desc">Plus revus</option>
+                    <option value="year-desc">Plus récents</option>
+                    <option value="year-asc">Plus anciens</option>
+                  </>
+                )}
               </select>
             </div>
 
-            {catalogCards.length === 0 ? (
+            {catalogCategory === 'upcoming' && (
+              <div className="bg-amber-950/35 border border-amber-700/45 rounded-xl px-4 py-3 flex items-start gap-2.5 text-xs text-amber-200">
+                <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <span>
+                  <strong className="text-amber-300">Sorties prévues en 2027 :</strong> ces films ne sont pas encore sortis et ne peuvent pas être notés. Clique sur un titre pour indiquer ton <strong>niveau de hype sur 10</strong> et noter ce que tu attends !
+                </span>
+              </div>
+            )}
+
+            {catalogCategory === 'upcoming' ? (
+              upcomingCatalogItems.length === 0 ? (
+                <div className="text-center py-14 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
+                  <Clock className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
+                  <p className="text-sm text-zinc-300 font-semibold">Aucun titre à venir ne correspond à ces filtres.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 pt-1">
+                  {upcomingCatalogItems.map((item) => renderUpcomingCard(item))}
+                </div>
+              )
+            ) : catalogCards.length === 0 && upcomingCatalogItems.length === 0 ? (
               <div className="text-center py-14 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
                 <Search className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
                 <p className="text-sm text-zinc-300 font-semibold">Aucun titre ne correspond à ces filtres.</p>
@@ -3021,6 +3392,27 @@ export default function App() {
                     </div>
                   );
                 })}
+              </div>
+            )}
+
+            {catalogCategory !== 'upcoming' && upcomingCatalogItems.length > 0 && (
+              <div className="pt-4 space-y-3 border-t border-zinc-800/80">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-black flex items-center gap-2 text-amber-300">
+                    <Clock className="w-4 h-4 text-amber-400" />
+                    Prochainement (2027)
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-500/35">
+                      {upcomingCatalogItems.length}
+                    </span>
+                  </h3>
+                  <span className="text-[11px] text-zinc-400">
+                    Pas encore sortis · niveau de hype /10 uniquement
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                  {upcomingCatalogItems.map((item) => renderUpcomingCard(item))}
+                </div>
               </div>
             )}
           </div>
@@ -5912,7 +6304,7 @@ export default function App() {
                     </div>
                     <div>
                       <label className="block text-xs text-zinc-400 mb-1">
-                        Date <span className="text-[10px] text-zinc-500">(facultative)</span>
+                        Date de visionnement <span className="text-[10px] text-zinc-500">(facultative)</span>
                       </label>
                       {!newHasDate ? (
                         <>
@@ -6209,6 +6601,282 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* UPCOMING MOVIE MODAL (PROCHAINEMENT — HYPE /10 + ATTENTES UNIQUEMENT) */}
+      {selectedUpcoming && (() => {
+        const poster = getPosterForMovie(selectedUpcoming);
+        const myHype = activeHypeMap[selectedUpcoming.id] || null;
+        const gHype = groupHypeByMovie[selectedUpcoming.id] || null;
+        const hypedMembers = normalizedGroupMembers
+          .filter((m) => Boolean(gHype?.byUid?.[m.uid]))
+          .map((m) => ({ member: m, entry: gHype.byUid[m.uid] }))
+          .sort((a, b) => b.entry.level - a.entry.level);
+        const waitingMembers = normalizedGroupMembers.filter((m) => !gHype?.byUid?.[m.uid]);
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setSelectedUpcomingId(null)}
+          >
+            <div
+              className="bg-zinc-950 border border-amber-500/40 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="p-5 border-b border-zinc-800 flex items-start gap-4">
+                <div className={`w-20 h-28 rounded-xl overflow-hidden bg-gradient-to-br ${selectedUpcoming.gradient} shrink-0 flex items-center justify-center ring-1 ring-amber-500/30`}>
+                  {poster ? (
+                    <img
+                      src={poster}
+                      alt={selectedUpcoming.title}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Flame className="w-7 h-7 text-amber-300/60" />
+                  )}
+                </div>
+
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-zinc-950">
+                          <Clock className="w-3 h-3" />
+                          PROCHAINEMENT · {selectedUpcoming.year}
+                        </span>
+                        <span className="text-[11px] font-bold text-amber-400/90 uppercase tracking-wider">
+                          {selectedUpcoming.universe === 'mcu'
+                            ? `Film MCU · Phase ${selectedUpcoming.phase}`
+                            : `Film Hors-MCU · ${selectedUpcoming.franchise}`}
+                        </span>
+                      </div>
+                      <h2 className="text-xl font-black mt-0.5">{selectedUpcoming.title}</h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedUpcomingId(null)}
+                      className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 mt-3">
+                    {myHype ? (
+                      <HypeBadge value={myHype.level} size="lg" />
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-400 font-semibold">
+                        <Flame className="w-3.5 h-3.5" />
+                        Hype non définie
+                      </span>
+                    )}
+
+                    {gHype && normalizedGroupMembers.length > 1 && (
+                      <span className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-amber-950/60 border border-amber-600/40 text-amber-200 font-semibold">
+                        <Users className="w-3.5 h-3.5" />
+                        Hype groupe : {formatRating(gHype.avg)}/10
+                        <span className="text-amber-300/80 text-[11px]">
+                          ({gHype.count}/{normalizedGroupMembers.length})
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-5 space-y-5">
+                <div className="flex items-start gap-2.5 text-xs text-amber-200/90 bg-amber-950/30 border border-amber-700/40 rounded-xl px-3.5 py-2.5">
+                  <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <span>
+                    Ce film n’est pas encore sorti ({selectedUpcoming.year}) — la notation et les visionnements sont désactivés. Tu peux seulement partager ton <strong>niveau de hype sur 10</strong> et ce que tu attends du film.
+                  </span>
+                </div>
+
+                {activeFriend ? (
+                  <div className="bg-zinc-900/70 border border-zinc-800 rounded-xl p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold flex items-center gap-2">
+                        <Flame className="w-4 h-4 text-amber-400" />
+                        Hype de {activeFriend.profileName}
+                      </h3>
+                      {myHype && <HypeBadge value={myHype.level} size="sm" />}
+                    </div>
+                    {myHype ? (
+                      <>
+                        <p className="text-xs text-amber-300 font-semibold">
+                          {getHypeTierLabel(myHype.level)}
+                        </p>
+                        {myHype.notes ? (
+                          <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap">
+                            {myHype.notes}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-zinc-500 italic">
+                            Aucune note d’attentes ajoutée.
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-xs text-zinc-500">
+                        {activeFriend.profileName} n’a pas encore indiqué son niveau de hype.
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={handleSaveHype}
+                    className="bg-zinc-900/70 border border-zinc-800 rounded-xl p-4 space-y-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold flex items-center gap-2">
+                        <Flame className="w-4 h-4 text-amber-400" />
+                        {myHype ? 'Modifier ma hype & mes attentes' : 'Indiquer ma hype & mes attentes'}
+                      </h3>
+                      <span className="text-xs font-bold text-amber-300">
+                        {getHypeTierLabel(newHypeLevel)}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-zinc-400">Niveau de hype</span>
+                        <strong className="text-base font-black text-amber-400">
+                          {formatRating(newHypeLevel)}/10
+                        </strong>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="10"
+                        step="0.5"
+                        value={newHypeLevel}
+                        onChange={(e) => setNewHypeLevel(Number(e.target.value))}
+                        className="w-full accent-amber-500"
+                      />
+                      <div className="flex justify-between text-[10px] text-zinc-500">
+                        <span>0 · Bof</span>
+                        <span>5 · Curieux</span>
+                        <span>10 · Absolu</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1">
+                        Ce que j’attends du film <span className="text-[10px] text-zinc-500">(facultatif)</span>
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={newHypeNotes}
+                        onChange={(e) => setNewHypeNotes(e.target.value)}
+                        placeholder="Théories, retours de personnages, caméos, scènes rêvées, craintes..."
+                        className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-xs focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+
+                    {hypeSavedToast && (
+                      <p className="text-xs text-emerald-300 inline-flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> {hypeSavedToast}
+                      </p>
+                    )}
+
+                    <div className="flex gap-2">
+                      <button
+                        type="submit"
+                        className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black transition"
+                      >
+                        {myHype ? 'Mettre à jour ma hype' : 'Enregistrer ma hype'}
+                      </button>
+                      {myHype && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveHype(selectedUpcoming.id)}
+                          className="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition"
+                        >
+                          Retirer
+                        </button>
+                      )}
+                    </div>
+                  </form>
+                )}
+
+                {normalizedGroupMembers.length > 1 && (
+                  <div className="space-y-3 pt-3 border-t border-zinc-800">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <h3 className="text-sm font-bold flex items-center gap-2">
+                        <Users className="w-4 h-4 text-amber-400" />
+                        Hype du groupe — {groupData?.name || groupCode}
+                      </h3>
+                      {gHype && (
+                        <div className="flex items-center gap-2 text-xs">
+                          <HypeBadge value={gHype.avg} size="sm" />
+                          {gHype.count >= 2 && (
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${getSpreadBadgeClass(gHype.spread)}`}>
+                              min {formatRating(gHype.min)} · max {formatRating(gHype.max)} (±{formatRating(gHype.spread)})
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {hypedMembers.length === 0 ? (
+                      <p className="text-xs text-zinc-500">
+                        Personne dans le groupe n’a encore indiqué sa hype pour ce film.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {hypedMembers.map(({ member, entry }) => {
+                          const delta = gHype && gHype.count >= 2 ? Math.round((entry.level - gHype.avg) * 10) / 10 : null;
+                          return (
+                            <div
+                              key={member.uid}
+                              className={`p-3 rounded-xl border flex items-start justify-between gap-3 ${
+                                member.isMe
+                                  ? 'bg-amber-950/20 border-amber-500/40'
+                                  : 'bg-zinc-900/70 border-zinc-800'
+                              }`}
+                            >
+                              <div className="flex items-start gap-2.5 min-w-0">
+                                <UserAvatar avatar={member.avatar} name={member.profileName} size="md" />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-zinc-100 flex items-center gap-1.5 flex-wrap">
+                                    <span>{member.profileName}</span>
+                                    {member.isMe && <span className="text-[10px] text-amber-400">(Toi)</span>}
+                                  </p>
+                                  {entry.notes ? (
+                                    <p className="text-xs text-zinc-300 mt-1 whitespace-pre-wrap">« {entry.notes} »</p>
+                                  ) : (
+                                    <p className="text-[11px] text-zinc-500 italic mt-0.5">Aucune note d’attentes.</p>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex flex-col items-end gap-0.5 shrink-0">
+                                <HypeBadge value={entry.level} size="sm" />
+                                {delta !== null && (
+                                  <span className={`text-[10px] font-bold ${
+                                    delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-rose-400' : 'text-zinc-500'
+                                  }`}>
+                                    {formatSignedDelta(delta)} vs moy.
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {waitingMembers.length > 0 && (
+                      <p className="text-[11px] text-zinc-500">
+                        Pas encore indiqué ({waitingMembers.length}) :{' '}
+                        {waitingMembers.map((m) => (m.isMe ? 'Toi' : m.profileName)).join(', ')}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
