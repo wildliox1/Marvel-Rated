@@ -4257,57 +4257,59 @@ export default function App() {
                         })}
                       </div>
 
-                      <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl divide-y divide-zinc-800/80 overflow-hidden">
-                        {displayRankList.map((movie, idx) => {
-                          const poster = getPosterForMovie(movie);
-                          const groupAvg = groupAveragesByMovie[movie.id];
-                          return (
-                            <div
-                              key={movie.id}
-                              onClick={() => setSelectedMovieId(movie.id)}
-                              className="flex items-center gap-4 p-3 hover:bg-zinc-800/50 cursor-pointer transition"
-                            >
-                              <span className="w-8 text-center font-black text-sm text-zinc-400">
-                                #{idx + 1}
-                              </span>
-                              <div className="w-10 h-14 rounded overflow-hidden bg-zinc-800 shrink-0">
-                                {poster && (
-                                  <img src={poster} alt={movie.title} className="w-full h-full object-cover" />
-                                )}
+                      {displayRankList.length > 3 && (
+                        <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl divide-y divide-zinc-800/80 overflow-hidden">
+                          {displayRankList.slice(3).map((movie, idx) => {
+                            const poster = getPosterForMovie(movie);
+                            const groupAvg = groupAveragesByMovie[movie.id];
+                            return (
+                              <div
+                                key={movie.id}
+                                onClick={() => setSelectedMovieId(movie.id)}
+                                className="flex items-center gap-4 p-3 hover:bg-zinc-800/50 cursor-pointer transition"
+                              >
+                                <span className="w-8 text-center font-black text-sm text-zinc-400">
+                                  #{idx + 4}
+                                </span>
+                                <div className="w-10 h-14 rounded overflow-hidden bg-zinc-800 shrink-0">
+                                  {poster && (
+                                    <img src={poster} alt={movie.title} className="w-full h-full object-cover" />
+                                  )}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <h4 className="text-sm font-bold truncate">{movie.title}</h4>
+                                  <p className="text-xs text-zinc-400">
+                                    {isGroupRank
+                                      ? `${movie.year} · ${getItemShortCategory(movie)} · ${movie.count}/${normalizedGroupMembers.length} membres${movie.count >= 2 ? ` · min ${formatRating(movie.min)} / max ${formatRating(movie.max)}` : ''}`
+                                      : `${movie.year} · ${getItemShortCategory(movie)} · ${movie.viewings.length}x vu`}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                                  {isGroupRank ? (
+                                    <>
+                                      {movie.myRating !== null && (
+                                        <span className="hidden sm:inline-flex items-center gap-1 text-xs text-zinc-300 bg-zinc-950/70 px-2 py-1 rounded-full border border-zinc-700/60">
+                                          Toi {formatRating(movie.myRating)}
+                                        </span>
+                                      )}
+                                      <RatingBadge value={movie.avg} />
+                                    </>
+                                  ) : (
+                                    <>
+                                      {groupAvg && normalizedGroupMembers.length > 1 && (
+                                        <span className="hidden sm:inline-flex items-center gap-1 text-xs text-indigo-300 bg-indigo-950/60 px-2 py-1 rounded-full border border-indigo-800/50">
+                                          <Users className="w-3 h-3" /> {formatRating(groupAvg.avg)}/10
+                                        </span>
+                                      )}
+                                      <RatingBadge value={movie.avg} />
+                                    </>
+                                  )}
+                                </div>
                               </div>
-                              <div className="flex-1 min-w-0">
-                                <h4 className="text-sm font-bold truncate">{movie.title}</h4>
-                                <p className="text-xs text-zinc-400">
-                                  {isGroupRank
-                                    ? `${movie.year} · ${getItemShortCategory(movie)} · ${movie.count}/${normalizedGroupMembers.length} membres${movie.count >= 2 ? ` · min ${formatRating(movie.min)} / max ${formatRating(movie.max)}` : ''}`
-                                    : `${movie.year} · ${getItemShortCategory(movie)} · ${movie.viewings.length}x vu`}
-                                </p>
-                              </div>
-                              <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                                {isGroupRank ? (
-                                  <>
-                                    {movie.myRating !== null && (
-                                      <span className="hidden sm:inline-flex items-center gap-1 text-xs text-zinc-300 bg-zinc-950/70 px-2 py-1 rounded-full border border-zinc-700/60">
-                                        Toi {formatRating(movie.myRating)}
-                                      </span>
-                                    )}
-                                    <RatingBadge value={movie.avg} />
-                                  </>
-                                ) : (
-                                  <>
-                                    {groupAvg && normalizedGroupMembers.length > 1 && (
-                                      <span className="hidden sm:inline-flex items-center gap-1 text-xs text-indigo-300 bg-indigo-950/60 px-2 py-1 rounded-full border border-indigo-800/50">
-                                        <Users className="w-3 h-3" /> {formatRating(groupAvg.avg)}/10
-                                      </span>
-                                    )}
-                                    <RatingBadge value={movie.avg} />
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </>
                   )}
                 </div>
