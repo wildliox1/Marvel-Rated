@@ -379,7 +379,7 @@ function normalizeWatchlist(raw, validSet = null) {
 const LOCAL_STORAGE_KEY = 'marvelvault_data_v1';
 const POSTER_CACHE_KEY = 'marvelvault_posters_v1';
 const CHAT_READ_STORAGE_KEY = 'marvelvault_chat_read_v1';
-const CHAT_MAX_LENGTH = 500;
+const CHAT_MAX_LENGTH = 300;
 const CHAT_MESSAGES_LIMIT = 100;
 
 function formatChatTime(ts) {
@@ -420,6 +420,172 @@ function formatChatDayLabel(ts) {
   } catch {
     return '';
   }
+}
+
+
+const CHAT_HERO_REGEX =
+  /(?<![A-Za-zÀ-ÿ0-9_])((?:victor\s+von\s+|(?:doct(?:or|eur)|dr\.?)\s+)?doom|ghost[\s-]?rider|spider[\s-]?man|(?:capt\.?|capitaine|captain)[\s-]?america)(?![A-Za-zÀ-ÿ0-9_])/gi;
+
+const CHAT_HERO_CSS = `
+@keyframes chatFireGlow {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(249,115,22,0.85), 0 0 16px rgba(220,38,38,0.55);
+    text-shadow: 0 0 6px rgba(251,146,60,0.95), 0 0 12px rgba(239,68,68,0.75);
+  }
+  50% {
+    box-shadow: 0 0 12px rgba(250,204,21,0.95), 0 0 22px rgba(234,88,12,0.75);
+    text-shadow: 0 0 9px rgba(254,240,138,1), 0 0 16px rgba(249,115,22,0.9);
+  }
+}
+@keyframes chatDoomGlow {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(16,185,129,0.78), 0 0 18px rgba(5,150,105,0.45);
+    text-shadow: 0 0 6px rgba(52,211,153,0.9), 0 0 12px rgba(16,185,129,0.65);
+  }
+  50% {
+    box-shadow: 0 0 13px rgba(52,211,153,0.98), 0 0 24px rgba(16,185,129,0.7);
+    text-shadow: 0 0 9px rgba(167,243,208,1), 0 0 16px rgba(52,211,153,0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-hero-anim { animation: none !important; }
+}
+`;
+
+function classifyChatHero(token) {
+  const low = token.toLowerCase();
+  if (low.includes('ghost')) return 'ghost-rider';
+  if (low.includes('doom')) return 'doom';
+  if (low.includes('spider')) return 'spider-man';
+  if (low.includes('america')) return 'captain-america';
+  return null;
+}
+
+function renderChatHeroBadge(matchText, heroType, key) {
+  if (heroType === 'ghost-rider') {
+    return (
+      <span
+        key={key}
+        className="chat-hero-anim inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-md font-black tracking-tight align-baseline"
+        style={{
+          background: 'linear-gradient(135deg, #1a0500 0%, #450a0a 52%, #9a3412 100%)',
+          border: '1px solid rgba(251,146,60,0.95)',
+          color: '#fef08a',
+          boxShadow: '0 0 10px rgba(249,115,22,0.85), 0 0 18px rgba(220,38,38,0.55)',
+          textShadow: '0 0 6px rgba(251,146,60,0.95), 0 0 12px rgba(239,68,68,0.8)',
+          animation: 'chatFireGlow 1.6s ease-in-out infinite',
+        }}
+      >
+        {matchText}
+      </span>
+    );
+  }
+
+  if (heroType === 'doom') {
+    return (
+      <span
+        key={key}
+        className="chat-hero-anim inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-md font-black tracking-tight align-baseline"
+        style={{
+          background: 'linear-gradient(135deg, #022c22 0%, #064e3b 58%, #052e16 100%)',
+          border: '1px solid #34d399',
+          color: '#d1fae5',
+          boxShadow: '0 0 10px rgba(16,185,129,0.85), 0 0 20px rgba(52,211,153,0.45)',
+          textShadow: '0 0 6px rgba(52,211,153,0.95), 0 0 12px rgba(16,185,129,0.7)',
+          animation: 'chatDoomGlow 2.2s ease-in-out infinite',
+        }}
+      >
+        {matchText}
+      </span>
+    );
+  }
+
+  if (heroType === 'spider-man') {
+    return (
+      <span
+        key={key}
+        className="relative inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-md font-black tracking-tight overflow-hidden align-baseline"
+        style={{
+          background: 'linear-gradient(112deg, #dc2626 0%, #b91c1c 48%, #1d4ed8 52%, #1e40af 100%)',
+          border: '1px solid rgba(255,255,255,0.85)',
+          color: '#ffffff',
+          boxShadow: '0 0 10px rgba(220,38,38,0.45), 0 0 10px rgba(37,99,235,0.45)',
+          textShadow: '0 1px 2px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.85)',
+        }}
+      >
+        {/* Crisp white spider-web overlay */}
+        <svg
+          viewBox="0 0 64 24"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 w-full h-full"
+          style={{ opacity: 0.58 }}
+        >
+          <line x1="0" y1="0" x2="64" y2="24" stroke="#ffffff" strokeWidth="1" />
+          <line x1="64" y1="0" x2="0" y2="24" stroke="#ffffff" strokeWidth="1" />
+          <line x1="32" y1="0" x2="32" y2="24" stroke="#ffffff" strokeWidth="0.9" />
+          <line x1="0" y1="12" x2="64" y2="12" stroke="#ffffff" strokeWidth="0.9" />
+          <path d="M 22 0 Q 32 9 42 0" fill="none" stroke="#ffffff" strokeWidth="0.85" />
+          <path d="M 22 24 Q 32 15 42 24" fill="none" stroke="#ffffff" strokeWidth="0.85" />
+          <path d="M 10 0 Q 32 16 54 0" fill="none" stroke="#ffffff" strokeWidth="0.8" />
+          <path d="M 10 24 Q 32 8 54 24" fill="none" stroke="#ffffff" strokeWidth="0.8" />
+        </svg>
+        <span className="relative z-10">{matchText}</span>
+      </span>
+    );
+  }
+
+  // Captain America: outer bleu-blanc-rouge ribbon border + navy readable core with tricolor text
+  const len = matchText.length;
+  const c1 = Math.max(1, Math.round(len / 3));
+  const c2 = Math.max(c1 + 1, Math.round((len * 2) / 3));
+  return (
+    <span
+      key={key}
+      className="inline-flex items-center p-[2px] mx-0.5 rounded-md align-baseline"
+      style={{
+        background: 'linear-gradient(90deg, #2563eb 0%, #2563eb 33.3%, #f8fafc 33.3%, #f8fafc 66.6%, #dc2626 66.6%, #dc2626 100%)',
+        boxShadow: '0 0 8px rgba(37,99,235,0.45), 0 0 8px rgba(220,38,38,0.45)',
+      }}
+    >
+      <span
+        className="inline-flex items-center px-1.5 py-0.2 rounded-[4px] font-black tracking-tight"
+        style={{ backgroundColor: '#0b1938' }}
+      >
+        <span style={{ color: '#60a5fa' }}>{matchText.slice(0, c1)}</span>
+        <span style={{ color: '#ffffff' }}>{matchText.slice(c1, c2)}</span>
+        <span style={{ color: '#f87171' }}>{matchText.slice(c2)}</span>
+      </span>
+    </span>
+  );
+}
+
+function renderChatTextWithHeroes(text) {
+  if (!text) return null;
+  const raw = String(text);
+  const parts = [];
+  let lastIndex = 0;
+  let keyCounter = 0;
+  const regex = new RegExp(CHAT_HERO_REGEX.source, 'gi');
+  let m;
+  while ((m = regex.exec(raw)) !== null) {
+    if (m.index > lastIndex) {
+      parts.push(raw.slice(lastIndex, m.index));
+    }
+    const token = m[0];
+    const hero = classifyChatHero(token);
+    if (hero) {
+      parts.push(renderChatHeroBadge(token, hero, `hero-${keyCounter++}`));
+    } else {
+      parts.push(token);
+    }
+    lastIndex = m.index + token.length;
+    if (m.index === regex.lastIndex) regex.lastIndex++;
+  }
+  if (lastIndex < raw.length) {
+    parts.push(raw.slice(lastIndex));
+  }
+  return parts.length > 0 ? parts : raw;
 }
 
 const SHORT_FRANCHISE = {
@@ -687,6 +853,30 @@ function getEasterEggType(movie) {
     (titleNorm.includes('ultron') && titleNorm.includes('ere'))
   ) {
     return 'age-of-ultron';
+  }
+
+  if (
+    id === 'captain-america-4' ||
+    id === 'cap-4' ||
+    id === 'ca4' ||
+    id === 'brave-new-world' ||
+    id === 'captain-america-brave-new-world' ||
+    wiki.includes('brave_new_world') ||
+    titleNorm.includes('brave new world') ||
+    titleNorm.includes('nouveau monde')
+  ) {
+    return 'brave-new-world';
+  }
+
+  if (
+    id === 'black-panther-2' ||
+    id === 'bp2' ||
+    id === 'wakanda-forever' ||
+    id === 'black-panther-wakanda-forever' ||
+    wiki.includes('wakanda_forever') ||
+    titleNorm.includes('wakanda forever')
+  ) {
+    return 'wakanda-forever';
   }
 
   return null;
@@ -996,6 +1186,141 @@ function CuteCatSvg({ coat, size = 48, className = '', style = undefined, varian
       <path d="M 28.5 33 Q 32 35.5 32 32.5 Q 32 35.5 35.5 33" fill="none" stroke="#18181b" strokeWidth="1.3" strokeLinecap="round" />
       <ellipse cx="17" cy="36" rx="4.5" ry="3.5" fill={coat.fur} stroke="#09090b" strokeWidth="1.6" />
       <ellipse cx="47" cy="36" rx="4.5" ry="3.5" fill={coat.fur} stroke="#09090b" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+
+const BNW_EMBERS = [
+  { left: '46%', top: '34%', dx: '-46px', dy: '-70px', size: 6, delay: '1.52s', dur: '1.2s', color: '#fde047' },
+  { left: '50%', top: '42%', dx: '34px', dy: '-85px', size: 5, delay: '1.55s', dur: '1.35s', color: '#fb923c' },
+  { left: '52%', top: '50%', dx: '-58px', dy: '-30px', size: 7, delay: '1.58s', dur: '1.1s', color: '#ef4444' },
+  { left: '48%', top: '58%', dx: '52px', dy: '-44px', size: 5, delay: '1.60s', dur: '1.25s', color: '#f97316' },
+  { left: '51%', top: '28%', dx: '22px', dy: '-96px', size: 4, delay: '1.62s', dur: '1.4s', color: '#fef08a' },
+  { left: '49%', top: '66%', dx: '-34px', dy: '52px', size: 6, delay: '1.64s', dur: '1.3s', color: '#fb923c' },
+  { left: '53%', top: '46%', dx: '68px', dy: '26px', size: 5, delay: '1.66s', dur: '1.2s', color: '#ef4444' },
+  { left: '47%', top: '72%', dx: '-42px', dy: '48px', size: 4, delay: '1.68s', dur: '1.35s', color: '#fde047' },
+  { left: '50%', top: '20%', dx: '-28px', dy: '-64px', size: 5, delay: '1.54s', dur: '1.15s', color: '#f97316' },
+  { left: '54%', top: '60%', dx: '46px', dy: '44px', size: 6, delay: '1.61s', dur: '1.3s', color: '#fef08a' },
+];
+
+function RedHulkHandSvg({ side = 'left', className = '' }) {
+  // Huge muscular Red Hulk hand gripping the outer edge (HANDS ONLY — no face, no body)
+  const isRight = side === 'right';
+  return (
+    <svg
+      viewBox="0 0 112 136"
+      className={className}
+      style={isRight ? { transform: 'scaleX(-1)' } : undefined}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={`rhSkin-${side}`} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#ef4444" />
+          <stop offset="48%" stopColor="#b91c1c" />
+          <stop offset="100%" stopColor="#7f1d1d" />
+        </linearGradient>
+        <linearGradient id={`rhHeat-${side}`} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#7f1d1d" stopOpacity="0" />
+          <stop offset="100%" stopColor="#fb923c" stopOpacity="0.85" />
+        </linearGradient>
+      </defs>
+      {/* Thick crimson wrist/forearm stub fading off-screen */}
+      <path d="M 0 38 L 46 34 L 48 106 L 0 114 Z" fill={`url(#rhSkin-${side})`} stroke="#450a0a" strokeWidth="3" strokeLinejoin="round" />
+      {/* Glowing gamma-heat veins along wrist & knuckles */}
+      <path d="M 8 56 Q 26 52 38 62 M 12 80 Q 28 76 42 84 M 6 96 Q 24 90 40 94" fill="none" stroke="#fdba74" strokeWidth="2" strokeLinecap="round" opacity="0.65" />
+      {/* Massive broad palm gripping inward */}
+      <path
+        d="M 38 28 Q 62 18 82 28 Q 92 46 92 68 Q 92 94 78 112 Q 56 120 38 108 Z"
+        fill={`url(#rhSkin-${side})`}
+        stroke="#450a0a"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+      {/* Heavy opposable thumb clamping high on the card edge */}
+      <path
+        d="M 54 32 Q 66 4 86 10 Q 98 16 90 34 Q 82 44 68 42 Z"
+        fill={`url(#rhSkin-${side})`}
+        stroke="#450a0a"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      {/* 4 huge clenched muscular fingers curling over the torn card edge */}
+      <rect x="64" y="28" width="40" height="20" rx="9" fill={`url(#rhSkin-${side})`} stroke="#450a0a" strokeWidth="3" />
+      <rect x="68" y="49" width="41" height="20" rx="9" fill={`url(#rhSkin-${side})`} stroke="#450a0a" strokeWidth="3" />
+      <rect x="66" y="70" width="40" height="20" rx="9" fill={`url(#rhSkin-${side})`} stroke="#450a0a" strokeWidth="3" />
+      <rect x="60" y="91" width="38" height="19" rx="9" fill={`url(#rhSkin-${side})`} stroke="#450a0a" strokeWidth="3" />
+      {/* Dark knuckle creases & hot rim highlight */}
+      <path d="M 88 33 L 88 43 M 92 54 L 92 64 M 90 75 L 90 85 M 83 96 L 83 105" stroke="#450a0a" strokeWidth="2.4" strokeLinecap="round" opacity="0.7" />
+      <path d="M 74 33 L 96 33 M 78 54 L 100 54 M 76 75 L 98 75 M 70 96 L 90 96" stroke="#fca5a5" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+      {/* Scorching knuckles glow */}
+      <rect x="92" y="26" width="16" height="86" rx="8" fill={`url(#rhHeat-${side})`} />
+    </svg>
+  );
+}
+
+const WF_BUBBLES = Array.from({ length: 18 }, (_, idx) => {
+  const left = 4 + ((idx * 19 + 5) % 92);
+  const size = 6 + ((idx * 7) % 18);
+  const dur = 3.6 + ((idx * 5) % 9) * 0.45;
+  const delay = -((idx * 0.65) % 5.5);
+  const wobble = (idx % 2 === 0 ? 1 : -1) * (8 + ((idx * 3) % 16));
+  return {
+    id: idx,
+    left: `${left}%`,
+    size,
+    dur: `${dur.toFixed(2)}s`,
+    delay: `${delay.toFixed(2)}s`,
+    wobble: `${wobble}px`,
+  };
+});
+
+const WF_FISH_LIST = [
+  { top: '18%', size: 42, body: '#f59e0b', fin: '#fef08a', stripe: '#b45309', dir: 'right', dur: '8.5s', delay: '-1.2s' },
+  { top: '28%', size: 32, body: '#38bdf8', fin: '#bae6fd', stripe: '#0369a1', dir: 'left', dur: '9.8s', delay: '-4.1s' },
+  { top: '39%', size: 50, body: '#fb7185', fin: '#fecdd3', stripe: '#9f1239', dir: 'right', dur: '11.2s', delay: '-6.5s' },
+  { top: '52%', size: 28, body: '#2dd4bf', fin: '#99f6e4', stripe: '#0f766e', dir: 'left', dur: '7.4s', delay: '-2.3s' },
+  { top: '63%', size: 44, body: '#facc15', fin: '#fef9c3', stripe: '#ca8a04', dir: 'right', dur: '9.2s', delay: '-5.8s' },
+  { top: '72%', size: 36, body: '#c084fc', fin: '#f3e8ff', stripe: '#6b21a8', dir: 'left', dur: '10.6s', delay: '-3.0s' },
+  { top: '24%', size: 24, body: '#fb923c', fin: '#ffedd5', stripe: '#c2410c', dir: 'left', dur: '6.8s', delay: '-0.8s' },
+  { top: '80%', size: 48, body: '#06b6d4', fin: '#a5f3fc', stripe: '#155e75', dir: 'right', dur: '12.0s', delay: '-7.2s' },
+  { top: '46%', size: 26, body: '#f472b6', fin: '#fbcfe8', stripe: '#9d174d', dir: 'right', dur: '8.0s', delay: '-3.9s' },
+  { top: '67%', size: 30, body: '#4ade80', fin: '#bbf7d0', stripe: '#166534', dir: 'left', dur: '8.9s', delay: '-6.0s' },
+];
+
+const WF_KELP_LIST = [
+  { left: '4%', h: 150, color: '#065f46', delay: '0s' },
+  { left: '9%', h: 112, color: '#0d9488', delay: '0.6s' },
+  { left: '16%', h: 128, color: '#047857', delay: '1.1s' },
+  { left: '82%', h: 138, color: '#0f766e', delay: '0.3s' },
+  { left: '89%', h: 162, color: '#065f46', delay: '0.8s' },
+  { left: '94%', h: 118, color: '#14b8a6', delay: '1.4s' },
+];
+
+function SwimmingFishSvg({ body, fin, stripe, size = 38, dir = 'right' }) {
+  return (
+    <svg
+      viewBox="0 0 64 36"
+      width={size}
+      height={Math.round(size * 0.56)}
+      style={dir === 'left' ? { transform: 'scaleX(-1)' } : undefined}
+      aria-hidden="true"
+    >
+      {/* Wagging tail fin */}
+      <polygon points="16,18 2,6 6,18 2,30" fill={fin} stroke="#083344" strokeWidth="1.2" strokeLinejoin="round" className="ee-anim" style={{ transformOrigin: '16px 18px', animation: 'wfTailWag 0.55s ease-in-out infinite' }} />
+      {/* Dorsal & pelvic fins */}
+      <path d="M 26 9 Q 36 0 44 10 Z" fill={fin} opacity="0.9" />
+      <path d="M 30 27 Q 36 35 42 26 Z" fill={fin} opacity="0.85" />
+      {/* Sleek fish body */}
+      <ellipse cx="37" cy="18" rx="22" ry="11" fill={body} stroke="#083344" strokeWidth="1.4" />
+      {/* Decorative stripes */}
+      <path d="M 29 9 Q 26 18 29 27 M 37 7.5 Q 34 18 37 28.5" fill="none" stroke={stripe} strokeWidth="2.8" strokeLinecap="round" opacity="0.6" />
+      {/* Cute side fin */}
+      <ellipse cx="38" cy="21" rx="5" ry="2.8" fill={fin} opacity="0.75" />
+      {/* Eye */}
+      <circle cx="50" cy="15" r="3" fill="#ffffff" />
+      <circle cx="51" cy="15" r="1.6" fill="#0f172a" />
+      <circle cx="51.5" cy="14.3" r="0.6" fill="#ffffff" />
     </svg>
   );
 }
@@ -1370,12 +1695,124 @@ const EASTER_EGG_CSS = `
   67% { transform: translate3d(-4px, -2px, 0); }
   70% { transform: translate3d(4px, 2px, 0); }
 }
+@keyframes bnwShake {
+  0%, 34%, 72%, 100% { transform: translate3d(0, 0, 0); }
+  38% { transform: translate3d(-4px, 2px, 0); }
+  44% { transform: translate3d(5px, -2px, 0); }
+  50% { transform: translate3d(-6px, 3px, 0); }
+  56% { transform: translate3d(6px, -3px, 0); }
+  62% { transform: translate3d(-5px, 2px, 0); }
+  67% { transform: translate3d(4px, -2px, 0); }
+}
+@keyframes bnwHandLeftIn {
+  0% { opacity: 0; transform: translate3d(-110%, -50%, 0) scale(0.92); }
+  22% { opacity: 1; transform: translate3d(-32%, -50%, 0) scale(1); }
+  52% { opacity: 1; transform: translate3d(-32%, -50%, 0) scale(1.04); }
+  64% { opacity: 1; transform: translate3d(-46%, -52%, 0) rotate(-8deg) scale(1.05); }
+  100% { opacity: 1; transform: translate3d(-48%, -52%, 0) rotate(-9deg) scale(1.04); }
+}
+@keyframes bnwHandRightIn {
+  0% { opacity: 0; transform: translate3d(110%, -50%, 0) scale(0.92); }
+  22% { opacity: 1; transform: translate3d(32%, -50%, 0) scale(1); }
+  52% { opacity: 1; transform: translate3d(32%, -50%, 0) scale(1.04); }
+  64% { opacity: 1; transform: translate3d(46%, -52%, 0) rotate(8deg) scale(1.05); }
+  100% { opacity: 1; transform: translate3d(48%, -52%, 0) rotate(9deg) scale(1.04); }
+}
+@keyframes bnwTearLeft {
+  0%, 42% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  48% { transform: translate3d(-3px, 1px, 0) rotate(-0.8deg); }
+  56% { transform: translate3d(2px, -1px, 0) rotate(0.5deg); }
+  74%, 100% { transform: translate3d(-14%, 3%, 0) rotate(-7.5deg); }
+}
+@keyframes bnwTearRight {
+  0%, 42% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  48% { transform: translate3d(3px, -1px, 0) rotate(0.8deg); }
+  56% { transform: translate3d(-2px, 1px, 0) rotate(-0.5deg); }
+  74%, 100% { transform: translate3d(14%, 3%, 0) rotate(7.5deg); }
+}
+@keyframes bnwSeamFlash {
+  0%, 46% { opacity: 0; transform: translateX(-50%) scaleY(0.1); }
+  58% { opacity: 1; transform: translateX(-50%) scaleY(1.08); }
+  76% { opacity: 0.72; transform: translateX(-50%) scaleY(1); }
+  100% { opacity: 0; transform: translateX(-50%) scaleY(1.1); }
+}
+@keyframes bnwEmberBurst {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.5); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--dx), var(--dy), 0) scale(0.15); }
+}
+@keyframes bnwAfterMsg {
+  0%, 66% { opacity: 0; transform: translateY(10px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes wfWaterRise {
+  0% { transform: translateY(100vh); opacity: 0; }
+  22% { opacity: 1; }
+  46%, 100% { transform: translateY(0vh); opacity: 1; }
+}
+@keyframes wfWaveDrift {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-4%); }
+}
+@keyframes wfSplash {
+  0%, 18% { opacity: 0; transform: scale(0.4) translateY(20px); }
+  30% { opacity: 0.92; transform: scale(1.12) translateY(-10px); }
+  55% { opacity: 0; transform: scale(1.4) translateY(-28px); }
+  100% { opacity: 0; }
+}
+@keyframes wfCardPlunge {
+  0% { opacity: 0; transform: translateY(-48vh) rotate(-8deg) scale(1.05); }
+  16% { opacity: 1; transform: translateY(-20vh) rotate(-3deg) scale(1); }
+  36% { transform: translateY(6vh) rotate(2.5deg) scale(0.97); }
+  54% { transform: translateY(-2.5vh) rotate(-1.6deg) scale(1); }
+  72% { transform: translateY(1.2vh) rotate(1deg) scale(1); }
+  86% { transform: translateY(-0.6vh) rotate(-0.5deg) scale(1); }
+  100% { transform: translateY(0vh) rotate(0deg) scale(1); }
+}
+@keyframes wfCardFloat {
+  0%, 100% { transform: translateY(0px) rotate(-0.8deg); }
+  50% { transform: translateY(-8px) rotate(0.9deg); }
+}
+@keyframes wfBubbleRise {
+  0% { transform: translate3d(0, 108vh, 0) scale(0.6); opacity: 0; }
+  15% { opacity: 0.72; }
+  50% { transform: translate3d(var(--wobble), 52vh, 0) scale(0.95); opacity: 0.8; }
+  90% { opacity: 0.65; }
+  100% { transform: translate3d(calc(var(--wobble) * -0.5), -10vh, 0) scale(1.1); opacity: 0; }
+}
+@keyframes wfSwimRight {
+  0% { transform: translateX(-18vw); }
+  100% { transform: translateX(118vw); }
+}
+@keyframes wfSwimLeft {
+  0% { transform: translateX(118vw); }
+  100% { transform: translateX(-18vw); }
+}
+@keyframes wfTailWag {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(10deg); }
+}
+@keyframes wfKelpSway {
+  0%, 100% { transform: rotate(-5deg) skewX(-2deg); }
+  50% { transform: rotate(5deg) skewX(2deg); }
+}
+@keyframes wfRayPulse {
+  0%, 100% { opacity: 0.14; }
+  50% { opacity: 0.32; }
+}
+@keyframes wfJellyDrift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(14px, -22px, 0) scale(1.06); }
+}
 @media (prefers-reduced-motion: reduce) {
   .ee-anim { animation: none !important; transition: none !important; }
   .ee-iw-keep { opacity: 1 !important; filter: none !important; transform: none !important; }
   .ee-qm-keep { opacity: 1 !important; filter: none !important; transform: scale(1) !important; }
   .ee-au-phase1 { display: none !important; }
   .ee-au-phase2 { opacity: 1 !important; transform: none !important; filter: none !important; }
+  .ee-bnw-left { transform: translate3d(-10%, 2%, 0) rotate(-5deg) !important; }
+  .ee-bnw-right { transform: translate3d(10%, 2%, 0) rotate(5deg) !important; }
+  .ee-wf-keep { opacity: 1 !important; transform: none !important; }
 }
 `;
 
@@ -1801,6 +2238,7 @@ export default function App() {
   const [savingGroupName, setSavingGroupName] = useState(false);
   const [confirmingKickId, setConfirmingKickId] = useState(null);
   const [confirmingLeaveCode, setConfirmingLeaveCode] = useState(null);
+  const [togglingAdminUid, setTogglingAdminUid] = useState(null);
   const [viewingFriendId, setViewingFriendId] = useState(null);
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [copiedCodeFor, setCopiedCodeFor] = useState(null);
@@ -2616,6 +3054,7 @@ export default function App() {
     setChatSending(false);
     setConfirmingDeleteMsgId(null);
     setChatShowScrollBtn(false);
+    setTogglingAdminUid(null);
   }
 
   const allMovies = ALL_TITLES;
@@ -2629,11 +3068,18 @@ export default function App() {
     return groupMembers.filter((m) => groupData.members.includes(m.uid));
   }, [groupMembers, groupData]);
 
-  // Normalized members with instant local sync for the current user & stable column order (Toi, Chef, A-Z)
+  // Normalized members with instant local sync for the current user & stable column order (Toi, Chef, Admin, A-Z)
+  const activeGroupAdminIds = useMemo(
+    () => (groupData && Array.isArray(groupData.admins) ? groupData.admins : []),
+    [groupData]
+  );
+
   const normalizedGroupMembers = useMemo(() => {
     return activeGroupMembers
       .map((member) => {
         const isMe = member.uid === userId;
+        const isLeader = Boolean(groupData && groupData.createdBy === member.uid);
+        const isAdmin = Boolean(groupData && !isLeader && activeGroupAdminIds.includes(member.uid));
         return {
           ...member,
           profileName: (isMe ? profileName : member.profileName) || 'Anonyme',
@@ -2641,15 +3087,17 @@ export default function App() {
           viewingsByMovie: isMe ? viewingsByMovie : member.viewingsByMovie || {},
           hypeByMovie: isMe ? hypeByMovie : member.hypeByMovie || {},
           isMe,
-          isLeader: Boolean(groupData && groupData.createdBy === member.uid),
+          isLeader,
+          isAdmin,
         };
       })
       .sort((a, b) => {
         if (a.isMe !== b.isMe) return a.isMe ? -1 : 1;
         if (a.isLeader !== b.isLeader) return a.isLeader ? -1 : 1;
+        if (a.isAdmin !== b.isAdmin) return a.isAdmin ? -1 : 1;
         return a.profileName.localeCompare(b.profileName, 'fr');
       });
-  }, [activeGroupMembers, userId, profileName, avatar, viewingsByMovie, hypeByMovie, groupData]);
+  }, [activeGroupMembers, userId, profileName, avatar, viewingsByMovie, hypeByMovie, groupData, activeGroupAdminIds]);
 
   const memberByUidMap = useMemo(() => {
     const map = {};
@@ -2712,6 +3160,11 @@ export default function App() {
   }, [isViewingActiveChat, chatMessages.length, groupCode]);
 
   const isGroupLeader = Boolean(groupData && userId && groupData.createdBy === userId);
+  const isGroupAdmin = Boolean(
+    groupData && userId && !isGroupLeader && activeGroupAdminIds.includes(userId)
+  );
+  const canManageGroupMembers = isGroupLeader || isGroupAdmin;
+  const canModerateGroupChat = isGroupLeader || isGroupAdmin;
 
   const activeFriend = useMemo(() => {
     if (!viewingFriendId) return null;
@@ -3811,6 +4264,8 @@ export default function App() {
       'age-of-ultron': easterEggClicks >= 6
         ? `0 0 ${14 + intensity * 28}px rgba(239,68,68,${0.4 + intensity * 0.55}), 0 0 ${22 + intensity * 36}px rgba(185,28,28,${0.3 + intensity * 0.5})`
         : `0 0 ${12 + intensity * 24}px rgba(59,130,246,${0.3 + intensity * 0.55}), 0 0 ${18 + intensity * 32}px rgba(250,204,21,${0.24 + intensity * 0.45})`,
+      'brave-new-world': `0 0 ${12 + intensity * 28}px rgba(239,68,68,${0.38 + intensity * 0.55}), 0 0 ${20 + intensity * 36}px rgba(249,115,22,${0.24 + intensity * 0.5})`,
+      'wakanda-forever': `0 0 ${12 + intensity * 28}px rgba(6,182,212,${0.38 + intensity * 0.55}), 0 0 ${20 + intensity * 36}px rgba(56,189,248,${0.24 + intensity * 0.5})`,
     };
     return {
       boxShadow: glowMap[eggType],
@@ -4321,6 +4776,7 @@ export default function App() {
         createdBy: userId,
         createdAt: Date.now(),
         members: [userId],
+        admins: [],
       });
       setGroupCodes((prev) => (prev.includes(code) ? prev : [...prev, code]));
       setGroupCode(code);
@@ -4382,19 +4838,59 @@ export default function App() {
     }
   }
 
+  async function handleToggleGroupAdmin(memberUid) {
+    setGroupError('');
+    setGroupSuccess('');
+    if (!isGroupLeader || !groupCode || !db || !groupData) return;
+    if (memberUid === userId || memberUid === groupData.createdBy) return;
+    const currentlyAdmin = activeGroupAdminIds.includes(memberUid);
+    const targetName = memberByUidMap[memberUid]?.profileName || 'Ce membre';
+    setTogglingAdminUid(memberUid);
+    try {
+      await updateDoc(doc(db, 'groups', groupCode), {
+        admins: currentlyAdmin ? arrayRemove(memberUid) : arrayUnion(memberUid),
+        updatedAt: Date.now(),
+      });
+      setGroupSuccess(
+        currentlyAdmin
+          ? `${targetName} n'est plus admin.`
+          : `${targetName} est maintenant admin du groupe !`
+      );
+      setTimeout(() => setGroupSuccess(''), 3000);
+    } catch (err) {
+      if (err?.code === 'permission-denied') {
+        setGroupError("Permission refusée par Firestore pour modifier les admins. Mets à jour tes règles Firestore.");
+      } else {
+        setGroupError('Impossible de modifier le rôle admin : ' + err.message);
+      }
+    } finally {
+      setTogglingAdminUid(null);
+    }
+  }
+
   async function handleKickMember(memberUid) {
     setGroupError('');
-    if (!isGroupLeader || !groupCode || !db || memberUid === userId) return;
+    setGroupSuccess('');
+    if (!canManageGroupMembers || !groupCode || !db || !groupData) return;
+    if (memberUid === userId || memberUid === groupData.createdBy) return;
+    const targetName = memberByUidMap[memberUid]?.profileName || 'Le membre';
     try {
       await updateDoc(doc(db, 'groups', groupCode), {
         members: arrayRemove(memberUid),
+        admins: arrayRemove(memberUid),
       });
       setConfirmingKickId(null);
       if (viewingFriendId === memberUid) {
         setViewingFriendId(null);
       }
+      setGroupSuccess(`${targetName} a été retiré du groupe.`);
+      setTimeout(() => setGroupSuccess(''), 3000);
     } catch (err) {
-      setGroupError('Impossible de retirer ce membre : ' + err.message);
+      if (err?.code === 'permission-denied') {
+        setGroupError("Permission refusée par Firestore pour exclure un membre. Mets à jour tes règles Firestore.");
+      } else {
+        setGroupError('Impossible de retirer ce membre : ' + err.message);
+      }
     }
   }
 
@@ -4406,6 +4902,7 @@ export default function App() {
       try {
         await updateDoc(doc(db, 'groups', targetCode), {
           members: arrayRemove(userId),
+          admins: arrayRemove(userId),
         });
       } catch {
         // ignore
@@ -4476,8 +4973,12 @@ export default function App() {
       setChatError('Connecte-toi et rejoins un groupe pour discuter.');
       return;
     }
-    const cleanText = chatInput.trim().slice(0, CHAT_MAX_LENGTH);
+    const cleanText = chatInput.trim();
     if (!cleanText || chatSending) return;
+    if (cleanText.length > CHAT_MAX_LENGTH) {
+      setChatError(`Ton message dépasse la limite de ${CHAT_MAX_LENGTH} caractères.`);
+      return;
+    }
 
     setChatSending(true);
     setChatError('');
@@ -4508,12 +5009,22 @@ export default function App() {
 
   async function handleDeleteChatMessage(msgId) {
     if (!db || !groupCode || !msgId || !userId) return;
+    const targetMsg = chatMessages.find((m) => m.id === msgId);
+    if (!targetMsg) return;
+    if (targetMsg.uid !== userId && !canModerateGroupChat) return;
     try {
       await deleteDoc(doc(db, 'groups', groupCode, 'messages', msgId));
       setConfirmingDeleteMsgId(null);
+      setChatError('');
     } catch (err) {
       console.error('Erreur suppression message:', err);
-      setChatError('Impossible de supprimer ce message.');
+      if (err?.code === 'permission-denied') {
+        setChatError(
+          "Suppression refusée par Firestore. Mets à jour les règles pour autoriser les admins à supprimer des messages."
+        );
+      } else {
+        setChatError('Impossible de supprimer ce message.');
+      }
     }
   }
 
@@ -6582,7 +7093,8 @@ export default function App() {
                                   <div className="min-w-0">
                                     <p className="text-sm font-black truncate flex items-center gap-1.5">
                                       <span className="truncate">{ms.member.profileName}</span>
-                                      {ms.member.isLeader && <Crown className="w-3 h-3 text-amber-400 shrink-0" />}
+                                      {ms.member.isLeader && <Crown className="w-3 h-3 text-amber-400 shrink-0" title="Chef / Propriétaire" />}
+                                      {ms.member.isAdmin && <ShieldCheck className="w-3 h-3 text-sky-400 shrink-0" title="Admin" />}
                                       {ms.member.isMe && <span className="text-[10px] text-red-400 font-bold shrink-0">(Toi)</span>}
                                     </p>
                                     <p className="text-[11px] text-zinc-400">
@@ -7369,6 +7881,11 @@ export default function App() {
                                 <Crown className="w-2.5 h-2.5" /> Chef
                               </span>
                             )}
+                            {isGroupAdmin && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40">
+                                <ShieldCheck className="w-2.5 h-2.5" /> Admin
+                              </span>
+                            )}
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600/25 text-red-300 border border-red-500/40">
                               Actif
                             </span>
@@ -7550,10 +8067,15 @@ export default function App() {
                             const mcuS = computeSetStats(MCU_MOVIES, member.viewingsByMovie);
                             const isMe = member.isMe;
                             const isLeaderMember = member.isLeader;
+                            const isAdminMember = member.isAdmin;
+                            const canKickThisMember =
+                              canManageGroupMembers && !isMe && !isLeaderMember;
+                            const canToggleAdminHere =
+                              isGroupLeader && !isMe && !isLeaderMember;
                             return (
                               <div
                                 key={member.uid}
-                                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-zinc-950/70 border border-zinc-800"
+                                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-zinc-950/70 border border-zinc-800"
                               >
                                 <div className="flex items-center gap-3 min-w-0">
                                   <UserAvatar
@@ -7569,6 +8091,11 @@ export default function App() {
                                           <Crown className="w-2.5 h-2.5" /> Chef
                                         </span>
                                       )}
+                                      {isAdminMember && (
+                                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40">
+                                          <ShieldCheck className="w-2.5 h-2.5" /> Admin
+                                        </span>
+                                      )}
                                       {isMe && <span className="text-[10px] text-red-400">(Toi)</span>}
                                     </p>
                                     <p className="text-[11px] text-zinc-400 flex items-center gap-2 flex-wrap">
@@ -7581,8 +8108,9 @@ export default function App() {
                                   </div>
                                 </div>
                                 {!isMe && (
-                                  <div className="flex items-center gap-1.5 shrink-0">
+                                  <div className="flex items-center flex-wrap gap-1.5 shrink-0 sm:justify-end">
                                     <button
+                                      type="button"
                                       onClick={() => {
                                         setViewingFriendId(member.uid);
                                         setActiveTab('catalogue');
@@ -7591,7 +8119,23 @@ export default function App() {
                                     >
                                       Voir profil
                                     </button>
-                                    {isGroupLeader &&
+                                    {canToggleAdminHere && (
+                                      <button
+                                        type="button"
+                                        disabled={togglingAdminUid === member.uid}
+                                        onClick={() => handleToggleGroupAdmin(member.uid)}
+                                        title={isAdminMember ? "Retirer le rôle d'admin" : 'Nommer admin du groupe'}
+                                        className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-semibold transition disabled:opacity-50 ${
+                                          isAdminMember
+                                            ? 'bg-sky-500/20 hover:bg-sky-500/30 border-sky-400/50 text-sky-200'
+                                            : 'bg-zinc-900 hover:bg-sky-950/60 border-zinc-700 hover:border-sky-500/50 text-zinc-300 hover:text-sky-200'
+                                        }`}
+                                      >
+                                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                                        <span>{togglingAdminUid === member.uid ? '...' : isAdminMember ? 'Retirer admin' : 'Admin +'}</span>
+                                      </button>
+                                    )}
+                                    {canKickThisMember &&
                                       (confirmingKickId === member.uid ? (
                                         <div className="flex items-center gap-1">
                                           <button
@@ -7614,6 +8158,7 @@ export default function App() {
                                           type="button"
                                           onClick={() => setConfirmingKickId(member.uid)}
                                           title="Retirer du groupe"
+                                          aria-label="Retirer du groupe"
                                           className="p-1.5 rounded-lg bg-zinc-900 hover:bg-red-950/60 border border-zinc-800 hover:border-red-800/60 text-zinc-400 hover:text-red-400 transition"
                                         >
                                           <UserMinus className="w-3.5 h-3.5" />
@@ -7842,6 +8387,9 @@ export default function App() {
                           const g = groupsByCode[code];
                           const isActive = code === groupCode;
                           const isLeaderHere = Boolean(g && g.createdBy === userId);
+                          const isAdminHere = Boolean(
+                            g && !isLeaderHere && Array.isArray(g.admins) && g.admins.includes(userId)
+                          );
                           const memberCount =
                             g && Array.isArray(g.members) ? g.members.length : 1;
                           const copiedHere = copiedCodeFor === code;
@@ -7872,6 +8420,11 @@ export default function App() {
                                     {isLeaderHere && (
                                       <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
                                         <Crown className="w-2.5 h-2.5" /> Chef
+                                      </span>
+                                    )}
+                                    {isAdminHere && (
+                                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40">
+                                        <ShieldCheck className="w-2.5 h-2.5" /> Admin
                                       </span>
                                     )}
                                     {isActive && (
@@ -9414,7 +9967,7 @@ export default function App() {
       {/* GLOBAL GROUP CHAT OVERLAY */}
       {showChatOverlay && (
         <>
-          <style>{`@keyframes mvChatOverlayIn { from { opacity: 0; transform: translateY(18px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }`}</style>
+          <style>{`@keyframes mvChatOverlayIn { from { opacity: 0; transform: translateY(18px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }` + CHAT_HERO_CSS}</style>
           <div
             role="dialog"
             aria-modal="true"
@@ -9593,7 +10146,10 @@ export default function App() {
                           const senderName = liveMember?.profileName || msg.senderName || 'Membre';
                           const senderAvatar = liveMember ? liveMember.avatar : msg.senderAvatar || '';
                           const senderIsLeader = Boolean(groupData && groupData.createdBy === msg.uid);
-                          const canDelete = isMine || isGroupLeader;
+                          const senderIsAdmin = Boolean(
+                            groupData && !senderIsLeader && activeGroupAdminIds.includes(msg.uid)
+                          );
+                          const canDelete = isMine || canModerateGroupChat;
                           const dayKey = getChatDayKey(msg.createdAt);
                           const prevDayKey = idx > 0 ? getChatDayKey(chatMessages[idx - 1].createdAt) : null;
                           const showDaySep = idx === 0 || dayKey !== prevDayKey;
@@ -9628,7 +10184,8 @@ export default function App() {
                                       <span className={`font-bold ${isMine ? 'text-red-300' : 'text-indigo-300'}`}>
                                         {isMine ? 'Toi' : senderName}
                                       </span>
-                                      {senderIsLeader && <Crown className="w-2.5 h-2.5 text-amber-400 shrink-0" />}
+                                      {senderIsLeader && <Crown className="w-2.5 h-2.5 text-amber-400 shrink-0" title="Chef / Propriétaire" />}
+                                      {senderIsAdmin && <ShieldCheck className="w-2.5 h-2.5 text-sky-400 shrink-0" title="Admin" />}
                                       <span className="text-zinc-500">{formatChatTime(msg.createdAt)}</span>
                                     </div>
                                   )}
@@ -9641,7 +10198,7 @@ export default function App() {
                                           : 'bg-zinc-900 border border-zinc-800 text-zinc-100 rounded-2xl rounded-bl-sm'
                                       }`}
                                     >
-                                      {msg.text}
+                                      {renderChatTextWithHeroes(msg.text)}
                                     </div>
 
                                     {canDelete && (
@@ -9666,9 +10223,9 @@ export default function App() {
                                         <button
                                           type="button"
                                           onClick={() => setConfirmingDeleteMsgId(msg.id)}
-                                          title="Supprimer ce message"
+                                          title={isMine ? 'Supprimer mon message' : 'Supprimer ce message (admin)'}
                                           aria-label="Supprimer ce message"
-                                          className="p-1 rounded-md text-zinc-600 hover:text-red-400 hover:bg-zinc-800/80 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition shrink-0"
+                                          className="p-1 rounded-md text-zinc-500 hover:text-red-400 hover:bg-zinc-800/80 opacity-75 sm:opacity-35 sm:group-hover:opacity-100 focus:opacity-100 transition shrink-0"
                                         >
                                           <Trash2 className="w-3.5 h-3.5" />
                                         </button>
@@ -9727,7 +10284,7 @@ export default function App() {
                         value={chatInput}
                         maxLength={CHAT_MAX_LENGTH}
                         onChange={(e) => {
-                          setChatInput(e.target.value);
+                          setChatInput(e.target.value.slice(0, CHAT_MAX_LENGTH));
                           if (chatError && !chatError.includes('Firestore')) setChatError('');
                         }}
                         onKeyDown={(e) => {
@@ -9749,11 +10306,23 @@ export default function App() {
                         <span className="hidden sm:inline">{chatSending ? '...' : 'Envoyer'}</span>
                       </button>
                     </div>
-                    {chatInput.length >= 400 && (
-                      <p className="text-[10px] text-zinc-500 text-right">
+                    <div className="flex items-center justify-between gap-2 text-[10px] px-0.5">
+                      <span className="text-zinc-500 truncate">
+                        <span className="hidden sm:inline">Entrée pour envoyer · </span>
+                        Max {CHAT_MAX_LENGTH} car.
+                      </span>
+                      <span
+                        className={`font-mono font-bold shrink-0 ${
+                          chatInput.length >= CHAT_MAX_LENGTH
+                            ? 'text-red-400'
+                            : chatInput.length >= Math.round(CHAT_MAX_LENGTH * 0.8)
+                            ? 'text-amber-400'
+                            : 'text-zinc-500'
+                        }`}
+                      >
                         {chatInput.length}/{CHAT_MAX_LENGTH}
-                      </p>
-                    )}
+                      </span>
+                    </div>
                   </form>
                 </>
               )}
@@ -12272,6 +12841,401 @@ export default function App() {
                   type="button"
                   onClick={() => setActiveEasterEgg(null)}
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black shadow-lg shadow-red-950/80 transition"
+                >
+                  Fermer
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EASTER EGG 15: CAPTAIN AMERICA: BRAVE NEW WORLD — MAINS DE HULK ROUGE QUI DÉCHIRENT EN 2 */}
+      {activeEasterEgg?.type === 'brave-new-world' && (
+        <div
+          key={`bnw-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Captain America: Brave New World — Hulk Rouge déchire la carte"
+          onClick={() => setActiveEasterEgg(null)}
+          className="ee-anim fixed inset-0 z-[70] overflow-hidden flex flex-col items-center justify-center p-4"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 45%, rgba(185,28,28,0.44) 0%, rgba(127,29,29,0.5) 38%, #090304 88%)',
+            animation: 'bnwShake 2.6s linear both',
+          }}
+        >
+          {/* Ambient molten glow behind the tear */}
+          <div
+            className="pointer-events-none fixed inset-0"
+            aria-hidden="true"
+            style={{
+              background:
+                'radial-gradient(ellipse at 50% 50%, rgba(249,115,22,0.22) 0%, transparent 56%)',
+            }}
+          />
+
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Fermer"
+            className="fixed top-4 right-4 z-40 p-2.5 rounded-full bg-zinc-950/85 hover:bg-red-950 border border-red-400/45 text-red-100 backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          {/* The card ripped straight down the middle by TWO HUGE RED HULK HANDS (hands only!) */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative z-10 w-full max-w-md min-h-[250px] flex items-center justify-center px-6 sm:px-8"
+          >
+            <div className="relative w-full h-[226px] sm:h-[238px]">
+              {/* Molten orange vertical rip flash at center seam */}
+              <div
+                className="ee-anim pointer-events-none absolute left-1/2 -top-4 -bottom-4 w-10 z-20"
+                aria-hidden="true"
+                style={{
+                  background:
+                    'linear-gradient(90deg, transparent 0%, rgba(249,115,22,0.95) 35%, #fef08a 50%, rgba(249,115,22,0.95) 65%, transparent 100%)',
+                  filter: 'blur(3px)',
+                  animation: 'bnwSeamFlash 2.6s ease-out both',
+                }}
+              />
+
+              {/* Flying gamma embers from the rip */}
+              <div className="pointer-events-none absolute inset-0 z-30" aria-hidden="true">
+                {BNW_EMBERS.map((emb, idx) => (
+                  <span
+                    key={`bnw-emb-${idx}`}
+                    className="ee-anim absolute rounded-full"
+                    style={{
+                      left: emb.left,
+                      top: emb.top,
+                      width: `${emb.size}px`,
+                      height: `${emb.size}px`,
+                      backgroundColor: emb.color,
+                      boxShadow: `0 0 10px ${emb.color}`,
+                      '--dx': emb.dx,
+                      '--dy': emb.dy,
+                      animation: `bnwEmberBurst ${emb.dur} ${emb.delay} ease-out both`,
+                    }}
+                  />
+                ))}
+              </div>
+
+              {/* LEFT TORN HALF + LEFT RED HULK HAND */}
+              <div
+                className="ee-anim ee-bnw-left absolute inset-0"
+                style={{
+                  transformOrigin: '18% 85%',
+                  animation: 'bnwTearLeft 2.7s cubic-bezier(0.22, 1, 0.36, 1) forwards',
+                }}
+              >
+                <div
+                  className="absolute inset-0 rounded-3xl bg-zinc-950/95 backdrop-blur-xl border-2 border-red-500/75 p-7 sm:p-8 flex flex-col items-center justify-center text-center space-y-3 shadow-2xl"
+                  style={{
+                    clipPath:
+                      'polygon(0% 0%, 54% 0%, 48% 12%, 55% 24%, 46% 37%, 53% 50%, 47% 63%, 54% 75%, 46% 88%, 52% 100%, 0% 100%)',
+                    boxShadow: 'inset 0 0 36px rgba(220,38,38,0.28)',
+                  }}
+                >
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-red-600/25 text-red-300 border border-red-400/50">
+                    Brave New World
+                  </span>
+                  <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white leading-tight">
+                    Alerte{' '}
+                    <span className="text-red-400">Hulk Rouge</span> !
+                  </h2>
+                  <p className="text-xs sm:text-sm text-zinc-200 leading-relaxed max-w-xs mx-auto">
+                    Impossible de retenir sa colère… cette zone de texte n&apos;a aucune chance.
+                  </p>
+                </div>
+
+                {/* Left massive Red Hulk hand gripping the outer left edge (NO face/body) */}
+                <div
+                  className="ee-anim pointer-events-none absolute -left-9 sm:-left-14 top-1/2 w-[92px] sm:w-[116px] z-20 drop-shadow-2xl"
+                  style={{ animation: 'bnwHandLeftIn 2.7s cubic-bezier(0.22, 1, 0.36, 1) forwards' }}
+                >
+                  <RedHulkHandSvg side="left" className="w-full h-auto" />
+                </div>
+              </div>
+
+              {/* RIGHT TORN HALF + RIGHT RED HULK HAND */}
+              <div
+                className="ee-anim ee-bnw-right absolute inset-0"
+                style={{
+                  transformOrigin: '82% 85%',
+                  animation: 'bnwTearRight 2.7s cubic-bezier(0.22, 1, 0.36, 1) forwards',
+                }}
+              >
+                <div
+                  className="absolute inset-0 rounded-3xl bg-zinc-950/95 backdrop-blur-xl border-2 border-red-500/75 p-7 sm:p-8 flex flex-col items-center justify-center text-center space-y-3 shadow-2xl"
+                  style={{
+                    clipPath:
+                      'polygon(54% 0%, 100% 0%, 100% 100%, 52% 100%, 46% 88%, 54% 75%, 47% 63%, 53% 50%, 46% 37%, 55% 24%, 48% 12%)',
+                    boxShadow: 'inset 0 0 36px rgba(220,38,38,0.28)',
+                  }}
+                >
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-red-600/25 text-red-300 border border-red-400/50">
+                    Brave New World
+                  </span>
+                  <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white leading-tight">
+                    Alerte{' '}
+                    <span className="text-red-400">Hulk Rouge</span> !
+                  </h2>
+                  <p className="text-xs sm:text-sm text-zinc-200 leading-relaxed max-w-xs mx-auto">
+                    Impossible de retenir sa colère… cette zone de texte n&apos;a aucune chance.
+                  </p>
+                </div>
+
+                {/* Right massive Red Hulk hand gripping the outer right edge (NO face/body) */}
+                <div
+                  className="ee-anim pointer-events-none absolute -right-9 sm:-right-14 top-1/2 w-[92px] sm:w-[116px] z-20 drop-shadow-2xl"
+                  style={{ animation: 'bnwHandRightIn 2.7s cubic-bezier(0.22, 1, 0.36, 1) forwards' }}
+                >
+                  <RedHulkHandSvg side="right" className="w-full h-auto" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ee-anim relative z-30 flex flex-col items-center gap-3 mt-5"
+            style={{ animation: 'bnwAfterMsg 2.9s ease-out both' }}
+          >
+            <p className="text-xs sm:text-sm font-black text-amber-200 bg-zinc-950/80 border border-red-500/50 px-4 py-1.5 rounded-full shadow-lg">
+              …déchiré en deux par Hulk Rouge !
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setEasterEggReplayKey((k) => k + 1)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-950/90 hover:bg-red-950 border border-red-500/55 text-red-200 text-xs font-bold transition shadow-lg"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Rejouer
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveEasterEgg(null)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black shadow-lg shadow-red-950/80 transition"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EASTER EGG 16: BLACK PANTHER: WAKANDA FOREVER — PLONGEON DANS L'OCÉAN & POISSONS */}
+      {activeEasterEgg?.type === 'wakanda-forever' && (
+        <div
+          key={`wf-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Black Panther: Wakanda Forever — Plongée sous-marine"
+          onClick={() => setActiveEasterEgg(null)}
+          className="fixed inset-0 z-[70] overflow-hidden flex flex-col items-center justify-center p-4"
+          style={{
+            background: 'linear-gradient(180deg, #0c4a6e 0%, #082f49 38%, #021426 100%)',
+          }}
+        >
+          {/* Rising deep turquoise/vibranium ocean overlay engulfing the viewport */}
+          <div
+            className="ee-anim pointer-events-none fixed inset-0"
+            aria-hidden="true"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(56,189,248,0.42) 0%, rgba(14,116,144,0.72) 22%, rgba(8,51,68,0.88) 62%, #021320 100%)',
+              animation: 'wfWaterRise 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards',
+            }}
+          />
+
+          {/* Shimmering diagonal underwater caustic light rays */}
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            {[
+              { left: '12%', w: '16%', rot: '16deg', delay: '0s' },
+              { left: '38%', w: '20%', rot: '-8deg', delay: '0.8s' },
+              { left: '68%', w: '14%', rot: '-18deg', delay: '1.5s' },
+            ].map((ray, idx) => (
+              <div
+                key={`wf-ray-${idx}`}
+                className="ee-anim fixed -top-12 h-[88vh]"
+                style={{
+                  left: ray.left,
+                  width: ray.w,
+                  transform: `rotate(${ray.rot})`,
+                  background: 'linear-gradient(180deg, rgba(165,243,252,0.48) 0%, transparent 92%)',
+                  filter: 'blur(12px)',
+                  animation: `wfRayPulse 4.2s ${ray.delay} ease-in-out infinite`,
+                }}
+              />
+            ))}
+          </div>
+
+          {/* Animated wavy water surface at the top */}
+          <div
+            className="ee-anim pointer-events-none fixed top-0 left-0 w-[112%] h-16 z-20 overflow-hidden"
+            aria-hidden="true"
+            style={{ animation: 'wfWaveDrift 4.8s ease-in-out infinite' }}
+          >
+            <svg viewBox="0 0 1440 80" preserveAspectRatio="none" className="w-full h-full">
+              <path
+                d="M0,32 C160,64 320,4 480,34 C640,64 800,8 960,36 C1120,62 1280,10 1440,34 L1440,0 L0,0 Z"
+                fill="rgba(186,230,253,0.45)"
+              />
+              <path
+                d="M0,22 C200,50 400,0 600,26 C800,52 1000,4 1200,28 C1320,42 1400,14 1440,22 L1440,0 L0,0 Z"
+                fill="rgba(224,242,254,0.58)"
+              />
+            </svg>
+          </div>
+
+          {/* White splash burst as the text zone hits the surface */}
+          <div
+            className="ee-anim pointer-events-none fixed top-8 left-1/2 -translate-x-1/2 w-80 h-24 rounded-full z-20"
+            aria-hidden="true"
+            style={{
+              background: 'radial-gradient(ellipse, rgba(240,249,255,0.92) 0%, rgba(125,211,252,0.55) 45%, transparent 78%)',
+              animation: 'wfSplash 1.8s ease-out forwards',
+            }}
+          />
+
+          {/* Drifting glowing jellyfish in the background */}
+          <div
+            className="ee-anim pointer-events-none fixed right-[10%] top-[24%] z-10 opacity-75"
+            aria-hidden="true"
+            style={{ animation: 'wfJellyDrift 5.4s ease-in-out infinite' }}
+          >
+            <svg viewBox="0 0 60 80" width="52" height="68">
+              <path d="M 10 34 Q 10 8 30 8 Q 50 8 50 34 Q 40 28 30 34 Q 20 28 10 34 Z" fill="rgba(103,232,249,0.52)" stroke="#a5f3fc" strokeWidth="1.5" />
+              <path d="M 18 33 Q 14 52 20 72 M 26 33 Q 30 50 24 70 M 35 33 Q 32 54 38 74 M 44 33 Q 48 50 42 68" fill="none" stroke="rgba(165,243,252,0.75)" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+          </div>
+
+          {/* Colorful school of swimming fish crossing both directions */}
+          <div className="pointer-events-none fixed inset-0 overflow-hidden z-10" aria-hidden="true">
+            {WF_FISH_LIST.map((fish, idx) => (
+              <div
+                key={`wf-fish-${idx}`}
+                className="ee-anim fixed left-0"
+                style={{
+                  top: fish.top,
+                  animation: `${fish.dir === 'right' ? 'wfSwimRight' : 'wfSwimLeft'} ${fish.dur} linear ${fish.delay} infinite`,
+                }}
+              >
+                <SwimmingFishSvg
+                  body={fish.body}
+                  fin={fish.fin}
+                  stripe={fish.stripe}
+                  size={fish.size}
+                  dir={fish.dir}
+                />
+              </div>
+            ))}
+          </div>
+
+          {/* Rising bubbles drifting upward */}
+          <div className="pointer-events-none fixed inset-0 overflow-hidden z-20" aria-hidden="true">
+            {WF_BUBBLES.map((b) => (
+              <span
+                key={`wf-bub-${b.id}`}
+                className="ee-anim fixed top-0 rounded-full"
+                style={{
+                  left: b.left,
+                  width: `${b.size}px`,
+                  height: `${b.size}px`,
+                  border: '1.5px solid rgba(224,242,254,0.75)',
+                  background: 'radial-gradient(circle at 32% 30%, rgba(255,255,255,0.65), rgba(103,232,249,0.12) 65%)',
+                  '--wobble': b.wobble,
+                  animation: `wfBubbleRise ${b.dur} ease-in-out ${b.delay} infinite`,
+                }}
+              />
+            ))}
+          </div>
+
+          {/* Swaying seaweed / kelp silhouettes along the ocean floor */}
+          <div className="pointer-events-none fixed bottom-0 inset-x-0 h-44 overflow-hidden z-10" aria-hidden="true">
+            {WF_KELP_LIST.map((k, idx) => (
+              <div
+                key={`wf-kelp-${idx}`}
+                className="ee-anim fixed bottom-0"
+                style={{
+                  left: k.left,
+                  height: `${k.h}px`,
+                  width: '28px',
+                  transformOrigin: 'bottom center',
+                  animation: `wfKelpSway 4.2s ${k.delay} ease-in-out infinite`,
+                }}
+              >
+                <svg viewBox="0 0 28 140" className="w-full h-full" preserveAspectRatio="none">
+                  <path
+                    d="M 14 140 Q 2 108 18 78 Q 28 50 10 24 Q 4 10 14 0 Q 22 14 18 30 Q 6 58 22 86 Q 28 114 14 140 Z"
+                    fill={k.color}
+                    opacity="0.72"
+                  />
+                </svg>
+              </div>
+            ))}
+            {/* Subtle sandy/coral seabed ridge */}
+            <svg viewBox="0 0 1440 48" preserveAspectRatio="none" className="fixed bottom-0 inset-x-0 w-full h-12">
+              <path
+                d="M0,48 L0,24 Q240,8 480,26 T960,18 T1440,28 L1440,48 Z"
+                fill="rgba(4,47,46,0.85)"
+              />
+            </svg>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Fermer"
+            className="fixed top-4 right-4 z-40 p-2.5 rounded-full bg-zinc-950/75 hover:bg-cyan-950 border border-cyan-300/45 text-cyan-100 backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          {/* Plunging & gently bobbing submerged text card */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ee-anim ee-wf-keep relative z-30 w-full max-w-md"
+            style={{ animation: 'wfCardPlunge 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards' }}
+          >
+            <div
+              className="ee-anim rounded-3xl bg-cyan-950/72 backdrop-blur-xl border-2 border-cyan-300/65 p-7 sm:p-9 text-center space-y-4 shadow-2xl"
+              style={{
+                boxShadow: '0 0 56px rgba(6,182,212,0.42), inset 0 0 32px rgba(56,189,248,0.22)',
+                animation: 'wfCardFloat 4.2s 1.9s ease-in-out infinite',
+              }}
+            >
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-cyan-400/20 text-cyan-100 border border-cyan-300/50">
+                Talokan · Wakanda Forever
+              </span>
+
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white leading-tight">
+                Plongée dans les{' '}
+                <span className="text-cyan-300">profondeurs</span> !
+              </h2>
+
+              <p className="text-sm text-cyan-100/90 leading-relaxed max-w-sm mx-auto">
+                Respire un bon coup… les courants vibranium t&apos;emportent sous l&apos;océan au milieu des poissons.
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEasterEggReplayKey((k) => k + 1)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-cyan-950/85 hover:bg-cyan-900 border border-cyan-300/55 text-cyan-100 text-xs font-bold transition shadow-lg"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Replonger
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveEasterEgg(null)}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-cyan-950 text-xs font-black shadow-lg transition hover:brightness-110"
+                  style={{ background: 'linear-gradient(135deg, #67e8f9, #38bdf8)' }}
                 >
                   Fermer
                 </button>
