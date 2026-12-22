@@ -43,6 +43,10 @@ import {
   ArrowLeftRight,
   Flame,
   Clock,
+  Smartphone,
+  Download,
+  ZoomIn,
+  RefreshCw,
 } from 'lucide-react';
 import {
   doc,
@@ -770,6 +774,25 @@ export default function App() {
   const [authChecking, setAuthChecking] = useState(isFirebaseConfigured);
   const [cloudReady, setCloudReady] = useState(false);
 
+  // PWA install state
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
+  const [isAppInstalled, setIsAppInstalled] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true
+    );
+  });
+  const [showInstallModal, setShowInstallModal] = useState(false);
+  const [guideImgError, setGuideImgError] = useState(false);
+  const [showGuideFullscreen, setShowGuideFullscreen] = useState(false);
+  const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
+  const isIosDevice = useMemo(() => {
+    if (typeof navigator === 'undefined') return false;
+    const ua = navigator.userAgent || '';
+    return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }, []);
+
   // Auth modal state
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'register' | 'reset'
@@ -887,11 +910,100 @@ export default function App() {
     setSubFilter('all');
   }, [catalogCategory]);
 
+  // PWA install events (Android/Chrome native prompt + standalone detection)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleBeforeInstallPrompt = (e) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    const handleAppInstalled = () => {
+      setIsAppInstalled(true);
+      setDeferredInstallPrompt(null);
+      setShowInstallModal(false);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+
+    const mq = window.matchMedia?.('(display-mode: standalone)');
+    const handleDisplayMode = (e) => {
+      if (e.matches) setIsAppInstalled(true);
+    };
+    if (mq && mq.addEventListener) {
+      mq.addEventListener('change', handleDisplayMode);
+    }
+
+    // Detect service worker updates & check when returning to app on mobile
+    let removeSwListener = null;
+    let removeVisibilityListener = null;
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      const handleControllerChange = () => {
+        if (hadController) setSwUpdateAvailable(true);
+      };
+      navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
+      removeSwListener = () =>
+        navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
+
+      const handleVisibility = () => {
+        if (document.visibilityState === 'visible') {
+          navigator.serviceWorker
+            .getRegistration()
+            .then((reg) => {
+              if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
+            })
+            .catch(() => {});
+        }
+      };
+      document.addEventListener('visibilitychange', handleVisibility);
+      removeVisibilityListener = () =>
+        document.removeEventListener('visibilitychange', handleVisibility);
+    }
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+      if (mq && mq.removeEventListener) {
+        mq.removeEventListener('change', handleDisplayMode);
+      }
+      if (removeSwListener) removeSwListener();
+      if (removeVisibilityListener) removeVisibilityListener();
+    };
+  }, []);
+
+  async function handleInstallClick() {
+    if (deferredInstallPrompt) {
+      try {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice?.outcome === 'accepted') {
+          setIsAppInstalled(true);
+        }
+      } catch {
+        setShowInstallModal(true);
+      } finally {
+        setDeferredInstallPrompt(null);
+      }
+      return;
+    }
+    setGuideImgError(false);
+    setShowInstallModal(true);
+  }
+
+  function openMobileGuideModal() {
+    setGuideImgError(false);
+    setShowInstallModal(true);
+  }
+
   // Close open modals with Escape key
   useEffect(() => {
     function handleKeyDown(e) {
       if (e.key === 'Escape') {
-        if (selectedUpcomingId) {
+        if (showGuideFullscreen) {
+          setShowGuideFullscreen(false);
+        } else if (showInstallModal) {
+          setShowInstallModal(false);
+        } else if (selectedUpcomingId) {
           setSelectedUpcomingId(null);
         } else if (selectedMovieId) {
           setSelectedMovieId(null);
@@ -905,7 +1017,7 @@ export default function App() {
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedUpcomingId, selectedMovieId, selectedSeriesId, showAuthModal]);
+  }, [showGuideFullscreen, showInstallModal, selectedUpcomingId, selectedMovieId, selectedSeriesId, showAuthModal]);
 
   useEffect(() => {
     return () => {
@@ -2960,6 +3072,22 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
+            {!isAppInstalled && (
+              <button
+                type="button"
+                onClick={handleInstallClick}
+                title="Installer Marvel Rated sur ton téléphone"
+                aria-label="Installer l'application"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-red-500/50 text-zinc-200 text-xs font-semibold transition shrink-0"
+              >
+                {deferredInstallPrompt ? (
+                  <Download className="w-4 h-4 text-red-400 shrink-0" />
+                ) : (
+                  <Smartphone className="w-4 h-4 text-red-400 shrink-0" />
+                )}
+                <span className="hidden sm:inline">Installer l'app</span>
+              </button>
+            )}
             {authUser ? (
               <div className="flex items-center gap-2">
                 <button
@@ -5217,6 +5345,16 @@ export default function App() {
                     Se connecter
                   </button>
                 </div>
+                <div className="pt-3 border-t border-zinc-800/80">
+                  <button
+                    type="button"
+                    onClick={openMobileGuideModal}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-950/70 hover:bg-zinc-800/80 border border-zinc-800 hover:border-red-500/40 text-zinc-200 text-xs font-semibold transition"
+                  >
+                    <Smartphone className="w-4 h-4 text-red-400 shrink-0" />
+                    <span>Obtenir l'appli mobile</span>
+                  </button>
+                </div>
               </div>
             ) : (
               <>
@@ -5343,6 +5481,30 @@ export default function App() {
                         Noms respectueux, tous publics et uniques (accents et majuscules ignorés).
                       </p>
                     </form>
+
+                    {/* Mobile App Guide Button */}
+                    <div className="pt-3 border-t border-zinc-800/80">
+                      <button
+                        type="button"
+                        onClick={openMobileGuideModal}
+                        className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-zinc-950/70 hover:bg-zinc-800/80 border border-zinc-800 hover:border-red-500/45 text-left transition group"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-red-600/15 border border-red-500/30 flex items-center justify-center shrink-0">
+                            <Smartphone className="w-4 h-4 text-red-400" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-zinc-100 group-hover:text-white">
+                              Obtenir l'appli mobile
+                            </p>
+                            <p className="text-[11px] text-zinc-400 truncate">
+                              Guide visuel iPhone &amp; Android (gratuit)
+                            </p>
+                          </div>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-zinc-200 shrink-0 transition" />
+                      </button>
+                    </div>
                   </div>
 
                   {/* Multi-Groups Management Card */}
@@ -6806,6 +6968,219 @@ export default function App() {
           </div>
         );
       })()}
+
+      {/* PWA INSTALL MODAL (avec guide visuel) */}
+      {showInstallModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          onClick={() => setShowInstallModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-zinc-950 border border-zinc-800 rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+          >
+            <div className="sticky top-0 z-10 bg-zinc-950/95 backdrop-blur-md border-b border-zinc-800/80 px-5 py-4 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src={marvelLogo}
+                  alt="Marvel Rated"
+                  className="w-9 h-9 rounded-xl object-cover ring-1 ring-white/10 shrink-0"
+                />
+                <div className="min-w-0">
+                  <h3 className="text-base font-black truncate">Obtenir l'appli mobile</h3>
+                  <p className="text-[11px] text-zinc-400 truncate">Gratuit sur iPhone, iPad et Android</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowInstallModal(false)}
+                aria-label="Fermer"
+                className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4">
+              {deferredInstallPrompt && !isAppInstalled && (
+                <button
+                  type="button"
+                  onClick={handleInstallClick}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition"
+                >
+                  <Download className="w-4 h-4" />
+                  Installer maintenant
+                </button>
+              )}
+
+              {!guideImgError ? (
+                <div className="space-y-2.5">
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setShowGuideFullscreen(true)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setShowGuideFullscreen(true);
+                      }
+                    }}
+                    title="Cliquer pour agrandir l'image"
+                    className="relative group rounded-xl overflow-hidden border border-zinc-800 hover:border-red-500/50 bg-zinc-900 cursor-zoom-in transition"
+                  >
+                    <img
+                      src="/guide-installation.jpg"
+                      alt="Guide visuel : comment installer Marvel Rated sur iPhone (Safari) et Android (Chrome)"
+                      onError={() => setGuideImgError(true)}
+                      className="w-full h-auto block"
+                    />
+                    <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-950/85 backdrop-blur border border-zinc-700/80 text-[11px] font-semibold text-zinc-100 shadow-lg opacity-90 group-hover:opacity-100 transition">
+                      <ZoomIn className="w-3.5 h-3.5 text-red-400" />
+                      Agrandir
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setShowGuideFullscreen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-semibold transition"
+                    >
+                      <ZoomIn className="w-3.5 h-3.5 text-red-400" />
+                      Voir en plein écran
+                    </button>
+                    <a
+                      href="/guide-installation.jpg"
+                      download="guide-installation-marvel-rated.jpg"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-semibold transition"
+                    >
+                      <Download className="w-3.5 h-3.5 text-emerald-400" />
+                      Télécharger l'image
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3 text-xs">
+                  <div className={`rounded-xl p-3.5 border space-y-2 ${isIosDevice ? 'bg-zinc-900 border-red-500/45' : 'bg-zinc-900/60 border-zinc-800'}`}>
+                    <p className="font-bold text-zinc-100 flex items-center gap-1.5">
+                      <Smartphone className="w-3.5 h-3.5 text-red-400" />
+                      Sur iPhone / iPad (Safari)
+                    </p>
+                    <ol className="list-decimal list-inside space-y-1 text-zinc-300 leading-relaxed">
+                      <li>Touche le bouton <strong>Partager</strong> (ou <strong>•••</strong> puis <strong>Partager</strong>).</li>
+                      <li>Choisis <strong>Sur l’écran d’accueil</strong>.</li>
+                      <li>Laisse <strong>Ouvrir comme app web</strong> activé, puis touche <strong>Ajouter</strong>.</li>
+                    </ol>
+                  </div>
+
+                  <div className={`rounded-xl p-3.5 border space-y-2 ${!isIosDevice ? 'bg-zinc-900 border-red-500/45' : 'bg-zinc-900/60 border-zinc-800'}`}>
+                    <p className="font-bold text-zinc-100 flex items-center gap-1.5">
+                      <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
+                      Sur Android (Chrome)
+                    </p>
+                    <ol className="list-decimal list-inside space-y-1 text-zinc-300 leading-relaxed">
+                      <li>Ouvre le menu <strong>⋮</strong> en haut à droite.</li>
+                      <li>Touche <strong>Installer l’application</strong> (ou <strong>Ajouter à l’écran d’accueil</strong>).</li>
+                      <li>Confirme avec <strong>Installer</strong>.</li>
+                    </ol>
+                  </div>
+                </div>
+              )}
+
+              {!guideImgError && (
+                <details className="rounded-xl bg-zinc-900/60 border border-zinc-800 px-3.5 py-2.5 text-xs">
+                  <summary className="cursor-pointer font-semibold text-zinc-300 hover:text-zinc-100 select-none">
+                    Voir aussi les étapes en texte
+                  </summary>
+                  <div className="space-y-3 pt-3">
+                    <div className="space-y-1">
+                      <p className="font-bold text-zinc-100">Sur iPhone / iPad (Safari)</p>
+                      <ol className="list-decimal list-inside space-y-0.5 text-zinc-300 leading-relaxed">
+                        <li>Touche le bouton <strong>Partager</strong> (ou <strong>•••</strong> puis <strong>Partager</strong>).</li>
+                        <li>Choisis <strong>Sur l’écran d’accueil</strong>.</li>
+                        <li>Laisse <strong>Ouvrir comme app web</strong> activé, puis touche <strong>Ajouter</strong>.</li>
+                      </ol>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="font-bold text-zinc-100">Sur Android (Chrome)</p>
+                      <ol className="list-decimal list-inside space-y-0.5 text-zinc-300 leading-relaxed">
+                        <li>Ouvre le menu <strong>⋮</strong> en haut à droite.</li>
+                        <li>Touche <strong>Installer l’application</strong> (ou <strong>Ajouter à l’écran d’accueil</strong>).</li>
+                        <li>Confirme avec <strong>Installer</strong>.</li>
+                      </ol>
+                    </div>
+                  </div>
+                </details>
+              )}
+
+              <div className="flex items-start gap-2 rounded-xl bg-amber-950/30 border border-amber-700/40 px-3 py-2 text-[11px] text-amber-200/90">
+                <AlertCircle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                <span>
+                  Sur iPhone, pense à te connecter avec ton compte pour sauvegarder tes notes et ta hype dans le cloud (Safari peut effacer les données locales après 7 jours sans ouverture).
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowInstallModal(false)}
+                className="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* GUIDE IMAGE FULLSCREEN LIGHTBOX */}
+      {showGuideFullscreen && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/95 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-auto"
+          onClick={() => setShowGuideFullscreen(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setShowGuideFullscreen(false)}
+            aria-label="Fermer l'image"
+            className="fixed top-4 right-4 z-[61] p-2 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 shadow-lg transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src="/guide-installation.jpg"
+            alt="Guide visuel plein écran : installer Marvel Rated sur iPhone et Android"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[94vh] w-auto h-auto object-contain rounded-xl shadow-2xl"
+          />
+        </div>
+      )}
+
+      {/* MOBILE SW UPDATE BANNER */}
+      {swUpdateAvailable && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-2rem)]">
+          <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-zinc-900/95 backdrop-blur-md border border-emerald-500/40 shadow-2xl text-xs">
+            <RefreshCw className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="font-semibold text-zinc-100 whitespace-nowrap">
+              Mise à jour prête !
+            </span>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black transition shrink-0"
+            >
+              Actualiser
+            </button>
+            <button
+              type="button"
+              onClick={() => setSwUpdateAvailable(false)}
+              aria-label="Ignorer"
+              className="p-1 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
