@@ -49,7 +49,10 @@ import {
   sendPasswordResetEmail,
   updateProfile,
 } from './firebase';
-import { MCU_MOVIES, CONTEXT_OPTIONS, QUICK_TAGS } from './data/mcuMovies';
+import { MCU_MOVIES, CONTEXT_OPTIONS as BASE_CONTEXT_OPTIONS, QUICK_TAGS as BASE_QUICK_TAGS } from './data/mcuMovies';
+
+const CONTEXT_OPTIONS = Array.from(new Set([...BASE_CONTEXT_OPTIONS, 'Autre']));
+const QUICK_TAGS = Array.from(new Set([...BASE_QUICK_TAGS, 'Overrated', 'Underrated']));
 
 const LOCAL_STORAGE_KEY = 'marvelvault_data_v1';
 const POSTER_CACHE_KEY = 'marvelvault_posters_v1';
@@ -236,6 +239,8 @@ export default function App() {
   const [posterUrlInput, setPosterUrlInput] = useState('');
 
   // Viewing form inside Movie Modal
+  const [editingViewingId, setEditingViewingId] = useState(null);
+  const [confirmingDeleteId, setConfirmingDeleteId] = useState(null);
   const [newRating, setNewRating] = useState(8);
   const [newDate, setNewDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [newDateUnknown, setNewDateUnknown] = useState(false);
@@ -639,13 +644,71 @@ export default function App() {
 
   const selectedMovie = allMovies.find((m) => m.id === selectedMovieId) || null;
 
+  useEffect(() => {
+    setEditingViewingId(null);
+    setConfirmingDeleteId(null);
+    setNewRating(8);
+    setNewDate(new Date().toISOString().slice(0, 10));
+    setNewDateUnknown(false);
+    setNewContext('Maison (Solo)');
+    setNewNotes('');
+    setNewTags([]);
+  }, [selectedMovieId]);
+
   function getPosterForMovie(movie) {
     return customPosters[movie.id] || movie.posterUrl || wikiPosters[movie.id] || null;
+  }
+
+  function startEditViewing(v) {
+    setEditingViewingId(v.id);
+    setConfirmingDeleteId(null);
+    setNewRating(Number(v.rating ?? 8));
+    if (v.date) {
+      setNewDate(v.date);
+      setNewDateUnknown(false);
+    } else {
+      setNewDate(new Date().toISOString().slice(0, 10));
+      setNewDateUnknown(true);
+    }
+    setNewContext(v.context || 'Maison (Solo)');
+    setNewNotes(v.notes || '');
+    setNewTags(v.tags || []);
+  }
+
+  function cancelEditViewing() {
+    setEditingViewingId(null);
+    setNewRating(8);
+    setNewDate(new Date().toISOString().slice(0, 10));
+    setNewDateUnknown(false);
+    setNewContext('Maison (Solo)');
+    setNewNotes('');
+    setNewTags([]);
   }
 
   function handleAddViewing(e) {
     e.preventDefault();
     if (!selectedMovie) return;
+
+    if (editingViewingId) {
+      setViewingsByMovie((prev) => ({
+        ...prev,
+        [selectedMovie.id]: (prev[selectedMovie.id] || []).map((v) =>
+          v.id === editingViewingId
+            ? {
+                ...v,
+                rating: Number(newRating),
+                date: newDateUnknown ? '' : newDate,
+                context: newContext,
+                notes: newNotes.trim(),
+                tags: newTags,
+              }
+            : v
+        ),
+      }));
+      cancelEditViewing();
+      return;
+    }
+
     const entry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       rating: Number(newRating),
@@ -669,6 +732,10 @@ export default function App() {
       ...prev,
       [movieId]: (prev[movieId] || []).filter((v) => v.id !== viewingId),
     }));
+    setConfirmingDeleteId(null);
+    if (editingViewingId === viewingId) {
+      cancelEditViewing();
+    }
   }
 
   function handleAddCustomMovie(e) {
@@ -1679,9 +1746,28 @@ export default function App() {
                   onSubmit={handleAddViewing}
                   className="bg-zinc-900/70 border border-zinc-800 rounded-xl p-4 space-y-4"
                 >
-                  <h3 className="text-sm font-bold flex items-center gap-2">
-                    <Plus className="w-4 h-4 text-red-500" /> Enregistrer un visionnement
-                  </h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      {editingViewingId ? (
+                        <>
+                          <Edit3 className="w-4 h-4 text-amber-400" /> Modifier ce visionnement
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-4 h-4 text-red-500" /> Enregistrer un visionnement
+                        </>
+                      )}
+                    </h3>
+                    {editingViewingId && (
+                      <button
+                        type="button"
+                        onClick={cancelEditViewing}
+                        className="text-xs text-zinc-400 hover:text-zinc-200 underline"
+                      >
+                        Annuler
+                      </button>
+                    )}
+                  </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
@@ -1769,12 +1855,27 @@ export default function App() {
                     />
                   </div>
 
-                  <button
-                    type="submit"
-                    className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition"
-                  >
-                    Ajouter ce visionnement
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="submit"
+                      className={`flex-1 py-2.5 rounded-xl text-white text-xs font-bold transition ${
+                        editingViewingId
+                          ? 'bg-amber-600 hover:bg-amber-500'
+                          : 'bg-red-600 hover:bg-red-500'
+                      }`}
+                    >
+                      {editingViewingId ? 'Enregistrer les modifications' : 'Ajouter ce visionnement'}
+                    </button>
+                    {editingViewingId && (
+                      <button
+                        type="button"
+                        onClick={cancelEditViewing}
+                        className="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition"
+                      >
+                        Annuler
+                      </button>
+                    )}
+                  </div>
                 </form>
               )}
 
@@ -1799,15 +1900,52 @@ export default function App() {
                             <span>{v.date || 'Date inconnue'}</span>
                             <span>· {v.context}</span>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5">
                             <RatingBadge value={v.rating} size="sm" />
                             {!activeFriend && (
-                              <button
-                                onClick={() => handleDeleteViewing(selectedMovie.id, v.id)}
-                                className="p-1 text-zinc-500 hover:text-red-400"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              <>
+                                {confirmingDeleteId === v.id ? (
+                                  <div className="flex items-center gap-1 ml-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteViewing(selectedMovie.id, v.id)}
+                                      className="px-2 py-1 rounded-md bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold transition"
+                                    >
+                                      Supprimer ?
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmingDeleteId(null)}
+                                      className="px-2 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-semibold transition"
+                                    >
+                                      Annuler
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => startEditViewing(v)}
+                                      title="Modifier cette review"
+                                      className={`p-1 rounded transition ${
+                                        editingViewingId === v.id
+                                          ? 'text-amber-400 bg-amber-500/10'
+                                          : 'text-zinc-500 hover:text-amber-400'
+                                      }`}
+                                    >
+                                      <Edit3 className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmingDeleteId(v.id)}
+                                      title="Supprimer cette review"
+                                      className="p-1 text-zinc-500 hover:text-red-400 transition"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </>
+                                )}
+                              </>
                             )}
                           </div>
                         </div>
