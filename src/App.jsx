@@ -433,10 +433,18 @@ const VALID_WATCHABLE_ID_SET = new Set(Object.keys(WATCHABLE_ITEM_BY_ID));
 const EASTER_EGG_CLICKS_REQUIRED = 10;
 const EASTER_EGG_RESET_MS = 2800;
 
+function safeDecodeSlug(raw) {
+  try {
+    return decodeURIComponent(String(raw || ''));
+  } catch {
+    return String(raw || '');
+  }
+}
+
 function getEasterEggType(movie) {
   if (!movie) return null;
   const id = String(movie.id || '').toLowerCase();
-  const wiki = String(movie.wiki || '').toLowerCase();
+  const wiki = safeDecodeSlug(movie.wiki).toLowerCase();
   const titleNorm = String(movie.title || '')
     .toLowerCase()
     .normalize('NFD')
@@ -454,11 +462,55 @@ function getEasterEggType(movie) {
   }
 
   if (
+    id === 'avengers-4' ||
+    id === 'avengers-endgame' ||
+    id === 'endgame' ||
+    wiki.includes('endgame') ||
+    titleNorm.includes('endgame')
+  ) {
+    return 'endgame';
+  }
+
+  if (
     id === 'avengers-5' ||
+    id === 'avengers-doomsday' ||
+    id === 'doomsday' ||
     wiki.includes('doomsday') ||
     titleNorm.includes('doomsday')
   ) {
     return 'doomsday';
+  }
+
+  if (
+    id === 'avengers-6' ||
+    id === 'avengers-secret-wars' ||
+    id === 'secret-wars' ||
+    wiki.includes('secret_wars') ||
+    titleNorm.includes('secret wars')
+  ) {
+    return 'secret-wars';
+  }
+
+  if (
+    id === 'spider-man-4' ||
+    id === 'spiderman-4' ||
+    id === 'sm4' ||
+    id === 'spider-man-brand-new-day' ||
+    wiki.includes('brand_new_day') ||
+    titleNorm.includes('brand new day')
+  ) {
+    return 'brand-new-day';
+  }
+
+  if (
+    id === 'deadpool-3' ||
+    id === 'deadpool-wolverine' ||
+    id === 'dp3' ||
+    wiki.includes('deadpool_&_wolverine') ||
+    wiki.includes('deadpool_and_wolverine') ||
+    (titleNorm.includes('deadpool') && titleNorm.includes('wolverine'))
+  ) {
+    return 'deadpool-wolverine';
   }
 
   return null;
@@ -492,47 +544,58 @@ const MULTIVERSE_SHARDS = [
   { clip: 'polygon(68% 78%, 88% 70%, 82% 94%)', bg: 'linear-gradient(260deg, rgba(251,146,60,0.24), rgba(14,165,233,0.12))', tx: '80px', ty: '95px', rot: '-24deg', delay: '0.16s' },
 ];
 
-const MULTIVERSE_REALMS = {
-  'earth-838': {
-    id: 'earth-838',
-    label: 'Terre-838',
-    tag: 'TERRE-838 · FAILLE OUVERTE',
-    subtitle: 'La Dimension des Illuminati — où les réalités se reflètent et se brisent.',
-    quote: '« Les rêves sont des fenêtres sur la vie de nos autres moi. »',
-    accent: '#e879f9',
-    accentAlt: '#38bdf8',
-    ringColor: '#f59e0b',
-    bg: 'radial-gradient(circle at 20% 25%, rgba(217,70,239,0.30) 0%, transparent 45%), radial-gradient(circle at 82% 20%, rgba(56,189,248,0.26) 0%, transparent 45%), radial-gradient(circle at 50% 88%, rgba(245,158,11,0.22) 0%, transparent 50%), #07030e',
-    cardBorder: 'rgba(232,121,249,0.55)',
-    btnBg: 'linear-gradient(135deg, #c026d3, #0284c7)',
-  },
-  'earth-616': {
-    id: 'earth-616',
-    label: 'Terre-616',
-    tag: 'TERRE-616 · SANCTUM SANCTORUM',
-    subtitle: 'Ton univers principal — les portes du Kamar-Taj sont grandes ouvertes.',
-    quote: '« Nous sommes les maîtres des arts mystiques… et de ton classement. »',
-    accent: '#fbbf24',
-    accentAlt: '#f97316',
-    ringColor: '#fb923c',
-    bg: 'radial-gradient(circle at 50% 28%, rgba(245,158,11,0.34) 0%, transparent 48%), radial-gradient(circle at 15% 80%, rgba(234,88,12,0.24) 0%, transparent 45%), radial-gradient(circle at 88% 75%, rgba(220,38,38,0.22) 0%, transparent 45%), #0c0603',
-    cardBorder: 'rgba(251,191,36,0.55)',
-    btnBg: 'linear-gradient(135deg, #ea580c, #d97706)',
-  },
-  'dark-dim': {
-    id: 'dark-dim',
-    label: 'Dimension Noire',
-    tag: 'DIMENSION NOIRE · ANOMALIE',
-    subtitle: 'Au-delà du temps — là où un seul visionnement se répète à l’infini.',
-    quote: '« Dormammu, je suis venu marchander… »',
-    accent: '#f43f5e',
-    accentAlt: '#a855f7',
-    ringColor: '#f43f5e',
-    bg: 'radial-gradient(circle at 50% 22%, rgba(225,29,72,0.34) 0%, transparent 48%), radial-gradient(circle at 80% 78%, rgba(147,51,234,0.34) 0%, transparent 50%), radial-gradient(circle at 18% 72%, rgba(190,18,60,0.24) 0%, transparent 45%), #09020b',
-    cardBorder: 'rgba(244,63,94,0.55)',
-    btnBg: 'linear-gradient(135deg, #e11d48, #9333ea)',
-  },
-};
+const UNICORN_CONFETTI = [
+  { left: '9%', top: '18%', size: 8, color: '#ff6ec7', delay: '0.5s', dur: '3.8s' },
+  { left: '19%', top: '34%', size: 6, color: '#fde047', delay: '0.9s', dur: '4.2s' },
+  { left: '14%', top: '62%', size: 9, color: '#38bdf8', delay: '0.6s', dur: '3.6s' },
+  { left: '26%', top: '78%', size: 7, color: '#4ade80', delay: '1.1s', dur: '4.5s' },
+  { left: '38%', top: '14%', size: 7, color: '#c084fc', delay: '0.7s', dur: '3.9s' },
+  { left: '54%', top: '10%', size: 9, color: '#fb923c', delay: '1.3s', dur: '4.4s' },
+  { left: '66%', top: '16%', size: 6, color: '#ff6ec7', delay: '0.8s', dur: '3.5s' },
+  { left: '78%', top: '28%', size: 8, color: '#fde047', delay: '1.0s', dur: '4.1s' },
+  { left: '89%', top: '20%', size: 7, color: '#38bdf8', delay: '0.55s', dur: '3.7s' },
+  { left: '84%', top: '58%', size: 9, color: '#c084fc', delay: '1.2s', dur: '4.6s' },
+  { left: '74%', top: '76%', size: 7, color: '#4ade80', delay: '0.85s', dur: '4.0s' },
+  { left: '92%', top: '80%', size: 6, color: '#fb7185', delay: '1.4s', dur: '3.9s' },
+  { left: '48%', top: '86%', size: 8, color: '#fde047', delay: '0.75s', dur: '4.3s' },
+  { left: '6%', top: '84%', size: 7, color: '#c084fc', delay: '1.15s', dur: '3.8s' },
+];
+
+const SPIDER_WEB_SPOKES = Array.from({ length: 12 }, (_, idx) => {
+  const rad = (idx * 30 * Math.PI) / 180;
+  return {
+    x2: Math.round(400 + 440 * Math.cos(rad)),
+    y2: Math.round(400 + 440 * Math.sin(rad)),
+  };
+});
+
+const SPIDER_WEB_RINGS = [70, 125, 185, 250, 320, 395].map((r) => {
+  const pts = [];
+  for (let i = 0; i < 12; i++) {
+    const a1 = (i * 30 * Math.PI) / 180;
+    const a2 = ((i + 1) * 30 * Math.PI) / 180;
+    const am = ((i + 0.5) * 30 * Math.PI) / 180;
+    const x1 = (400 + r * Math.cos(a1)).toFixed(1);
+    const y1 = (400 + r * Math.sin(a1)).toFixed(1);
+    const cx = (400 + r * 0.87 * Math.cos(am)).toFixed(1);
+    const cy = (400 + r * 0.87 * Math.sin(am)).toFixed(1);
+    const x2 = (400 + r * Math.cos(a2)).toFixed(1);
+    const y2 = (400 + r * Math.sin(a2)).toFixed(1);
+    pts.push(i === 0 ? `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}` : `Q ${cx} ${cy} ${x2} ${y2}`);
+  }
+  return pts.join(' ');
+});
+
+const SECRET_WARS_CRACKS = [
+  'M 0 120 L 140 165 L 220 130 L 315 215 L 405 190 L 460 250',
+  'M 1000 95 L 870 150 L 790 125 L 690 215 L 600 185 L 545 245',
+  'M 0 860 L 155 795 L 245 835 L 350 740 L 435 765 L 495 700',
+  'M 1000 885 L 860 805 L 775 840 L 670 735 L 580 770 L 520 715',
+  'M 210 0 L 235 90 L 195 160 L 240 245',
+  'M 780 0 L 745 105 L 800 175 L 740 265',
+  'M 260 1000 L 295 895 L 255 820 L 315 765',
+  'M 750 1000 L 710 905 L 755 825 L 695 755',
+];
 
 const EASTER_EGG_CSS = `
 @keyframes eePreShake {
@@ -614,6 +677,84 @@ const EASTER_EGG_CSS = `
 @keyframes ddFogPulse {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.55; }
   50% { transform: translate3d(18px, -16px, 0) scale(1.12); opacity: 0.85; }
+}
+@keyframes egPortalExpand {
+  0% { opacity: 0; transform: scale(0.05) rotate(-140deg); filter: blur(8px) brightness(2); }
+  55% { opacity: 1; transform: scale(1.05) rotate(12deg); filter: blur(0px) brightness(1.3); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0px) brightness(1); }
+}
+@keyframes egPortalFlare {
+  0% { opacity: 0; transform: scale(0.15); }
+  35% { opacity: 0.95; transform: scale(1.15); }
+  100% { opacity: 0.42; transform: scale(1); }
+}
+@keyframes egCardStepOut {
+  0% { opacity: 0; transform: scale(0.55) translateY(10px); filter: brightness(1.8) blur(6px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); filter: brightness(1) blur(0); }
+}
+@keyframes swCrackDraw {
+  0% { stroke-dashoffset: 900; opacity: 0; }
+  20% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes swCrackPulse {
+  0%, 100% { opacity: 0.65; filter: drop-shadow(0 0 6px rgba(16,185,129,0.55)); }
+  50% { opacity: 1; filter: drop-shadow(0 0 14px rgba(16,185,129,0.9)); }
+}
+@keyframes swFadeIn {
+  0% { opacity: 0; transform: scale(1.04); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes spWebShoot {
+  0% { opacity: 0; transform: scale(0.06) rotate(-16deg); }
+  65% { opacity: 1; transform: scale(1.05) rotate(2deg); }
+  100% { opacity: 0.92; transform: scale(1) rotate(0deg); }
+}
+@keyframes spFlash {
+  0% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+@keyframes spSwing {
+  0%, 100% { transform: rotate(-1.1deg); }
+  50% { transform: rotate(1.1deg); }
+}
+@keyframes dpBloodPop {
+  0% { opacity: 0; transform: scale(0.35); }
+  28% { opacity: 0.95; transform: scale(1.04); }
+  100% { opacity: 0.88; transform: scale(1); }
+}
+@keyframes dpBloodDrip {
+  0% { transform: translateY(-28px) scaleY(0.25); opacity: 0; }
+  20% { opacity: 0.95; }
+  100% { transform: translateY(0) scaleY(1); opacity: 0.9; }
+}
+@keyframes dpSlashDraw {
+  0% { opacity: 0; transform: scaleX(0); }
+  20% { opacity: 1; transform: scaleX(1); }
+  72% { opacity: 0.9; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1.08); }
+}
+@keyframes dpRainbowReveal {
+  0%, 38% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes dpRainbowFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes dpUnicornBounce {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-8px) rotate(3deg); }
+}
+@keyframes dpConfettiFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.9) rotate(0deg); opacity: 0.55; }
+  50% { transform: translate3d(0, -18px, 0) scale(1.2) rotate(180deg); opacity: 1; }
+}
+@keyframes dpCardEnter {
+  0% { opacity: 0; transform: scale(0.75) rotate(-6deg); }
+  65% { opacity: 1; transform: scale(1.04) rotate(1.5deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ee-anim { animation: none !important; transition: none !important; }
@@ -1100,12 +1241,11 @@ export default function App() {
   const [selectedSeriesId, setSelectedSeriesId] = useState(null);
   const [selectedUpcomingId, setSelectedUpcomingId] = useState(null);
 
-  // Easter eggs (10 clics sur l'affiche de Doctor Strange 2 ou Avengers: Doomsday)
+  // Easter eggs (10 clics sur l'affiche de films précis)
   const [activeEasterEgg, setActiveEasterEgg] = useState(null);
   const [easterEggClicks, setEasterEggClicks] = useState(0);
   const [easterEggTargetId, setEasterEggTargetId] = useState(null);
   const [easterEggReplayKey, setEasterEggReplayKey] = useState(0);
-  const [multiverseRealm, setMultiverseRealm] = useState('earth-838');
   const easterEggCountRef = useRef(0);
   const easterEggTargetRef = useRef(null);
   const easterEggTimerRef = useRef(null);
@@ -2869,7 +3009,6 @@ export default function App() {
       easterEggTargetRef.current = null;
       setEasterEggClicks(0);
       setEasterEggTargetId(null);
-      setMultiverseRealm('earth-838');
       setEasterEggReplayKey((k) => k + 1);
       setActiveEasterEgg({
         type: eggType,
@@ -2894,18 +3033,18 @@ export default function App() {
       return undefined;
     }
     const intensity = Math.min(1, (easterEggClicks - 2) / 7);
-    if (eggType === 'multiverse') {
-      return {
-        boxShadow: `0 0 ${10 + intensity * 24}px rgba(232,121,249,${0.25 + intensity * 0.6}), 0 0 ${16 + intensity * 30}px rgba(245,158,11,${0.18 + intensity * 0.45})`,
-        transform: `scale(${1 + intensity * 0.04})`,
-        animation: easterEggClicks >= 6 ? 'eePreShake 0.24s ease-in-out infinite' : undefined,
-        transition: 'box-shadow 180ms ease, transform 180ms ease',
-      };
-    }
+    const glowMap = {
+      multiverse: `0 0 ${10 + intensity * 24}px rgba(232,121,249,${0.25 + intensity * 0.6}), 0 0 ${16 + intensity * 30}px rgba(245,158,11,${0.18 + intensity * 0.45})`,
+      endgame: `0 0 ${12 + intensity * 26}px rgba(245,158,11,${0.32 + intensity * 0.62}), 0 0 ${20 + intensity * 34}px rgba(234,88,12,${0.22 + intensity * 0.48})`,
+      doomsday: `0 0 ${12 + intensity * 26}px rgba(16,185,129,${0.32 + intensity * 0.62}), 0 0 ${20 + intensity * 34}px rgba(5,150,105,${0.22 + intensity * 0.48})`,
+      'secret-wars': `0 0 ${12 + intensity * 28}px rgba(255,255,255,${0.4 + intensity * 0.55}), 0 0 ${18 + intensity * 30}px rgba(16,185,129,${0.22 + intensity * 0.5})`,
+      'brand-new-day': `0 0 ${12 + intensity * 24}px rgba(239,68,68,${0.3 + intensity * 0.55}), 0 0 ${18 + intensity * 30}px rgba(59,130,246,${0.24 + intensity * 0.5})`,
+      'deadpool-wolverine': `0 0 ${12 + intensity * 24}px rgba(220,38,38,${0.35 + intensity * 0.55}), 0 0 ${18 + intensity * 32}px rgba(250,204,21,${0.25 + intensity * 0.55})`,
+    };
     return {
-      boxShadow: `0 0 ${12 + intensity * 26}px rgba(16,185,129,${0.32 + intensity * 0.62}), 0 0 ${20 + intensity * 34}px rgba(5,150,105,${0.22 + intensity * 0.48})`,
+      boxShadow: glowMap[eggType],
       transform: `scale(${1 + intensity * 0.04})`,
-      animation: easterEggClicks >= 6 ? 'eePreShake 0.28s ease-in-out infinite' : undefined,
+      animation: easterEggClicks >= 6 ? 'eePreShake 0.25s ease-in-out infinite' : undefined,
       transition: 'box-shadow 180ms ease, transform 180ms ease',
     };
   }
@@ -8320,478 +8459,1052 @@ export default function App() {
         <style>{EASTER_EGG_CSS}</style>
       )}
 
-      {/* EASTER EGG: DOCTOR STRANGE — MULTIVERSE OF MADNESS */}
-      {activeEasterEgg?.type === 'multiverse' && (() => {
-        const realm = MULTIVERSE_REALMS[multiverseRealm] || MULTIVERSE_REALMS['earth-838'];
-        const movieAvg = getMovieAverage(activeViewingsMap[activeEasterEgg.movieId]);
-        const bestItem = stats.global.seenItems.length > 0
-          ? [...stats.global.seenItems].sort((a, b) => b.avg - a.avg || b.viewings.length - a.viewings.length)[0]
-          : null;
-        const worstItem = stats.global.seenItems.length > 0
-          ? [...stats.global.seenItems].sort((a, b) => a.avg - b.avg)[0]
-          : null;
-        const masterpiecesCount = stats.global.seenItems.filter((it) => it.avg >= 9).length;
-
-        return (
-          <div
-            key={`mv-root-${easterEggReplayKey}`}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Dimension Miroir — Easter Egg Doctor Strange"
-            onClick={() => setActiveEasterEgg(null)}
-            className="ee-anim fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex items-center justify-center p-4"
-            style={{
-              background: realm.bg,
-              animation: 'mvScreenBurst 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards',
-              transition: 'background 500ms ease',
-            }}
-          >
-            {/* Rotating cosmic vortex backdrop */}
+      {/* EASTER EGG 1: DOCTOR STRANGE — MULTIVERSE OF MADNESS (simple, sans stats) */}
+      {activeEasterEgg?.type === 'multiverse' && (
+        <div
+          key={`mv-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Dimension Miroir — Easter Egg Doctor Strange"
+          onClick={() => setActiveEasterEgg(null)}
+          className="ee-anim fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex items-center justify-center p-4"
+          style={{
+            background: 'radial-gradient(circle at 20% 25%, rgba(217,70,239,0.30) 0%, transparent 45%), radial-gradient(circle at 82% 20%, rgba(56,189,248,0.26) 0%, transparent 45%), radial-gradient(circle at 50% 88%, rgba(245,158,11,0.22) 0%, transparent 50%), #07030e',
+            animation: 'mvScreenBurst 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards',
+          }}
+        >
+          <div className="pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
             <div
-              className="pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden"
-              aria-hidden="true"
-            >
+              className="ee-anim"
+              style={{
+                width: '140vmax',
+                height: '140vmax',
+                borderRadius: '9999px',
+                opacity: 0.2,
+                background: 'conic-gradient(from 0deg, transparent, #e879f9, transparent 22%, #f59e0b, transparent 48%, #38bdf8, transparent 75%, #e879f9, transparent)',
+                filter: 'blur(38px)',
+                animation: 'mvPortalSpin 28s linear infinite',
+              }}
+            />
+          </div>
+
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            {MULTIVERSE_SHARDS.map((sh, idx) => (
               <div
-                className="ee-anim"
+                key={idx}
+                className="ee-anim fixed inset-0"
                 style={{
-                  width: '140vmax',
-                  height: '140vmax',
-                  borderRadius: '9999px',
-                  opacity: 0.2,
-                  background: `conic-gradient(from 0deg, transparent, ${realm.accent}, transparent 22%, ${realm.ringColor}, transparent 48%, ${realm.accentAlt}, transparent 75%, ${realm.accent}, transparent)`,
-                  filter: 'blur(38px)',
-                  animation: 'mvPortalSpin 28s linear infinite',
+                  clipPath: sh.clip,
+                  background: sh.bg,
+                  border: '1px solid rgba(255,255,255,0.14)',
+                  backdropFilter: 'blur(2px)',
+                  '--tx': sh.tx,
+                  '--ty': sh.ty,
+                  '--rot': sh.rot,
+                  animation: `mvShardIn 0.85s ${sh.delay} cubic-bezier(0.16, 1, 0.3, 1) both, mvShardDrift ${5 + (idx % 3)}s ease-in-out ${0.9 + idx * 0.12}s infinite`,
                 }}
               />
-            </div>
+            ))}
+          </div>
 
-            {/* Mirror dimension glass shards */}
-            <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-              {MULTIVERSE_SHARDS.map((sh, idx) => (
-                <div
-                  key={idx}
-                  className="ee-anim fixed inset-0"
-                  style={{
-                    clipPath: sh.clip,
-                    background: sh.bg,
-                    border: '1px solid rgba(255,255,255,0.14)',
-                    backdropFilter: 'blur(2px)',
-                    '--tx': sh.tx,
-                    '--ty': sh.ty,
-                    '--rot': sh.rot,
-                    animation: `mvShardIn 0.85s ${sh.delay} cubic-bezier(0.16, 1, 0.3, 1) both, mvShardDrift ${5 + (idx % 3)}s ease-in-out ${0.9 + idx * 0.12}s infinite`,
-                  }}
-                />
-              ))}
-            </div>
-
-            {/* Giant Sling Ring arcane portal behind the card */}
-            <div
-              className="ee-anim pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden"
-              aria-hidden="true"
-              style={{ animation: 'mvPortalOpen 1.05s cubic-bezier(0.16, 1, 0.3, 1) both' }}
-            >
-              <svg
-                viewBox="0 0 400 400"
-                className="ee-anim w-[min(92vw,580px)] h-[min(92vw,580px)]"
-                style={{
-                  opacity: 0.45,
-                  filter: `drop-shadow(0 0 18px ${realm.ringColor})`,
-                  animation: 'mvPortalSpin 24s linear infinite',
-                }}
-              >
-                <circle cx="200" cy="200" r="186" fill="none" stroke={realm.ringColor} strokeWidth="2.5" strokeDasharray="18 10 4 10" />
-                <circle cx="200" cy="200" r="168" fill="none" stroke={realm.accent} strokeWidth="1.5" strokeDasharray="6 8" />
-                <polygon points="200,32 345,284 55,284" fill="none" stroke={realm.ringColor} strokeWidth="1.2" opacity="0.7" />
-                <polygon points="200,368 55,116 345,116" fill="none" stroke={realm.accentAlt} strokeWidth="1.2" opacity="0.7" />
-                <circle cx="200" cy="200" r="126" fill="none" stroke={realm.ringColor} strokeWidth="1" strokeDasharray="24 6" opacity="0.8" />
-              </svg>
-            </div>
-
-            {/* Drifting golden / dimensional sparks */}
-            <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-              {EASTER_EGG_SPARKS.map((sp, idx) => (
-                <span
-                  key={idx}
-                  className="ee-anim absolute rounded-full"
-                  style={{
-                    left: sp.left,
-                    top: sp.top,
-                    width: `${sp.size}px`,
-                    height: `${sp.size}px`,
-                    backgroundColor: idx % 3 === 0 ? realm.ringColor : idx % 3 === 1 ? realm.accent : realm.accentAlt,
-                    boxShadow: `0 0 10px ${idx % 2 === 0 ? realm.ringColor : realm.accent}`,
-                    animation: `eeSparkRise ${sp.dur} linear ${sp.delay} infinite`,
-                  }}
-                />
-              ))}
-            </div>
-
-            {/* Close top-right */}
-            <button
-              type="button"
-              onClick={() => setActiveEasterEgg(null)}
-              aria-label="Refermer le portail"
-              className="fixed top-4 right-4 z-20 p-2.5 rounded-full bg-zinc-950/75 hover:bg-zinc-900 border border-white/20 text-zinc-100 backdrop-blur-md transition"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            {/* Mystery Card */}
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="ee-anim relative z-10 w-full max-w-lg rounded-3xl bg-zinc-950/85 backdrop-blur-xl p-6 sm:p-8 text-center space-y-5 shadow-2xl my-auto"
+          <div
+            className="ee-anim pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden"
+            aria-hidden="true"
+            style={{ animation: 'mvPortalOpen 1.05s cubic-bezier(0.16, 1, 0.3, 1) both' }}
+          >
+            <svg
+              viewBox="0 0 400 400"
+              className="ee-anim w-[min(92vw,580px)] h-[min(92vw,580px)]"
               style={{
-                border: `1px solid ${realm.cardBorder}`,
-                boxShadow: `0 0 48px rgba(0,0,0,0.7), 0 0 36px ${realm.accent}33`,
-                animation: 'mvCardEnter 0.7s 0.35s cubic-bezier(0.16, 1, 0.3, 1) both',
+                opacity: 0.48,
+                filter: 'drop-shadow(0 0 18px #f59e0b)',
+                animation: 'mvPortalSpin 24s linear infinite',
               }}
             >
-              {/* Spinning portal around poster */}
-              <div className="relative mx-auto flex items-center justify-center" style={{ width: '132px', height: '132px' }}>
-                <div
-                  className="ee-anim absolute inset-0 rounded-full"
-                  style={{
-                    border: `3px dashed ${realm.ringColor}`,
-                    boxShadow: `0 0 22px ${realm.ringColor}88, inset 0 0 18px ${realm.accent}55`,
-                    animation: 'mvPortalSpin 9s linear infinite',
-                  }}
-                />
-                <div
-                  className="ee-anim absolute inset-1.5 rounded-full"
-                  style={{
-                    border: `1.5px solid ${realm.accent}`,
-                    opacity: 0.75,
-                    animation: 'mvPortalSpinRev 13s linear infinite',
-                  }}
-                />
-                <div
-                  className="relative rounded-xl overflow-hidden bg-zinc-900 shadow-xl ring-2 ring-white/20"
-                  style={{ width: '64px', height: '96px', minWidth: '64px', minHeight: '96px' }}
-                >
-                  {activeEasterEgg.poster ? (
-                    <img
-                      src={activeEasterEgg.poster}
-                      alt={activeEasterEgg.movieTitle}
-                      className="block w-full h-full object-cover"
-                      style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-fuchsia-900 to-zinc-950">
-                      <Sparkles className="w-6 h-6 text-amber-300" />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <span
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase border"
-                  style={{
-                    color: realm.accent,
-                    borderColor: `${realm.accent}66`,
-                    backgroundColor: `${realm.accent}1a`,
-                  }}
-                >
-                  <Sparkles className="w-3 h-3" />
-                  {realm.tag}
-                </span>
-
-                <h2
-                  className="ee-anim text-2xl sm:text-3xl font-black tracking-tight text-white"
-                  style={{ animation: 'mvChromatic 4.5s ease-in-out infinite' }}
-                >
-                  Dimension Miroir débloquée
-                </h2>
-
-                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-md mx-auto">
-                  Tu as frappé 10 fois à la frontière du multivers… {realm.subtitle}
-                </p>
-              </div>
-
-              {/* Realm Switcher */}
-              <div className="inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-2xl bg-zinc-900/80 border border-white/10">
-                {Object.values(MULTIVERSE_REALMS).map((opt) => {
-                  const active = multiverseRealm === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setMultiverseRealm(opt.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                        active ? 'text-zinc-950 shadow-lg' : 'text-zinc-300 hover:text-white hover:bg-white/5'
-                      }`}
-                      style={active ? { background: opt.accent } : undefined}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Dynamic Multiverse Stats */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left">
-                <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                    Ta note · 616
-                  </p>
-                  <p className="text-base font-black text-white mt-0.5">
-                    {movieAvg !== null ? `${formatRating(movieAvg)}/10` : 'Non noté'}
-                  </p>
-                  <p className="text-[10px] text-zinc-500 truncate mt-0.5">
-                    {activeEasterEgg.movieTitle}
-                  </p>
-                </div>
-
-                <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                    {multiverseRealm === 'earth-838'
-                      ? 'Roi sur 838'
-                      : multiverseRealm === 'dark-dim'
-                      ? 'Boucles vues'
-                      : 'Ton #1 actuel'}
-                  </p>
-                  {multiverseRealm === 'dark-dim' ? (
-                    <>
-                      <p className="text-base font-black text-white mt-0.5">
-                        {stats.global.totalViewings}x
-                      </p>
-                      <p className="text-[10px] text-zinc-500 truncate mt-0.5">
-                        visionnements cumulés
-                      </p>
-                    </>
-                  ) : multiverseRealm === 'earth-838' ? (
-                    <>
-                      <p className="text-xs font-black text-white mt-1 line-clamp-1">
-                        {worstItem ? worstItem.title : 'Aucun titre'}
-                      </p>
-                      <p className="text-[10px] text-zinc-500 truncate mt-0.5">
-                        {worstItem ? `${formatRating(worstItem.avg)}/10 ici → 10/10 là-bas` : 'Note quelques films'}
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-xs font-black text-white mt-1 line-clamp-1">
-                        {bestItem ? bestItem.title : 'Aucun titre'}
-                      </p>
-                      <p className="text-[10px] text-zinc-500 truncate mt-0.5">
-                        {bestItem ? `${formatRating(bestItem.avg)}/10` : 'Note quelques films'}
-                      </p>
-                    </>
-                  )}
-                </div>
-
-                <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                    Chefs-d&apos;œuvre 9+
-                  </p>
-                  <p className="text-base font-black text-white mt-0.5">
-                    {masterpiecesCount}
-                  </p>
-                  <p className="text-[10px] text-zinc-500 truncate mt-0.5">
-                    sur {stats.global.seenCount} vus
-                  </p>
-                </div>
-              </div>
-
-              <p className="text-xs italic text-zinc-400">
-                {realm.quote}
-              </p>
-
-              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setEasterEggReplayKey((k) => k + 1)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-zinc-100 text-xs font-bold transition"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Relancer la faille
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveEasterEgg(null)}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-white text-xs font-black shadow-lg transition hover:brightness-110"
-                  style={{ background: realm.btnBg }}
-                >
-                  Revenir sur Terre-616
-                </button>
-              </div>
-            </div>
+              <circle cx="200" cy="200" r="186" fill="none" stroke="#f59e0b" strokeWidth="2.5" strokeDasharray="18 10 4 10" />
+              <circle cx="200" cy="200" r="168" fill="none" stroke="#e879f9" strokeWidth="1.5" strokeDasharray="6 8" />
+              <polygon points="200,32 345,284 55,284" fill="none" stroke="#f59e0b" strokeWidth="1.2" opacity="0.7" />
+              <polygon points="200,368 55,116 345,116" fill="none" stroke="#38bdf8" strokeWidth="1.2" opacity="0.7" />
+              <circle cx="200" cy="200" r="126" fill="none" stroke="#f59e0b" strokeWidth="1" strokeDasharray="24 6" opacity="0.8" />
+            </svg>
           </div>
-        );
-      })()}
 
-      {/* EASTER EGG: AVENGERS: DOOMSDAY — GREEN LATVERIA PROTOCOL */}
-      {activeEasterEgg?.type === 'doomsday' && (() => {
-        const movieAvg = getMovieAverage(activeViewingsMap[activeEasterEgg.movieId]);
-        const myHype = activeHypeMap[activeEasterEgg.movieId] || null;
-        const remainingCount = Math.max(0, ALL_TITLES.length - stats.global.seenCount);
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            {EASTER_EGG_SPARKS.map((sp, idx) => (
+              <span
+                key={idx}
+                className="ee-anim absolute rounded-full"
+                style={{
+                  left: sp.left,
+                  top: sp.top,
+                  width: `${sp.size}px`,
+                  height: `${sp.size}px`,
+                  backgroundColor: idx % 3 === 0 ? '#f59e0b' : idx % 3 === 1 ? '#e879f9' : '#38bdf8',
+                  boxShadow: `0 0 10px ${idx % 2 === 0 ? '#f59e0b' : '#e879f9'}`,
+                  animation: `eeSparkRise ${sp.dur} linear ${sp.delay} infinite`,
+                }}
+              />
+            ))}
+          </div>
 
-        return (
-          <div
-            key={`dd-root-${easterEggReplayKey}`}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Protocole Doomsday — Easter Egg"
+          <button
+            type="button"
             onClick={() => setActiveEasterEgg(null)}
-            className="fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex items-center justify-center p-4"
+            aria-label="Refermer le portail"
+            className="fixed top-4 right-4 z-20 p-2.5 rounded-full bg-zinc-950/75 hover:bg-zinc-900 border border-white/20 text-zinc-100 backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ee-anim relative z-10 w-full max-w-md rounded-3xl bg-zinc-950/85 backdrop-blur-xl p-7 sm:p-9 text-center space-y-5 shadow-2xl my-auto"
             style={{
-              background: 'radial-gradient(circle at 50% 35%, rgba(16,185,129,0.28) 0%, rgba(6,78,59,0.34) 38%, rgba(2,12,7,0.98) 78%)',
+              border: '1px solid rgba(232,121,249,0.55)',
+              boxShadow: '0 0 48px rgba(0,0,0,0.7), 0 0 36px rgba(232,121,249,0.22)',
+              animation: 'mvCardEnter 0.7s 0.3s cubic-bezier(0.16, 1, 0.3, 1) both',
             }}
           >
-            {/* Initial emerald flash */}
-            <div
-              className="ee-anim pointer-events-none fixed inset-0"
-              aria-hidden="true"
-              style={{
-                background: 'radial-gradient(circle at 50% 50%, rgba(110,231,183,0.92), rgba(16,185,129,0.55) 45%, transparent 80%)',
-                animation: 'ddFlash 0.85s ease-out forwards',
-              }}
-            />
+            <div className="relative mx-auto flex items-center justify-center" style={{ width: '132px', height: '132px' }}>
+              <div
+                className="ee-anim absolute inset-0 rounded-full"
+                style={{
+                  border: '3px dashed #f59e0b',
+                  boxShadow: '0 0 22px rgba(245,158,11,0.55), inset 0 0 18px rgba(232,121,249,0.35)',
+                  animation: 'mvPortalSpin 9s linear infinite',
+                }}
+              />
+              <div
+                className="ee-anim absolute inset-1.5 rounded-full"
+                style={{
+                  border: '1.5px solid #e879f9',
+                  opacity: 0.75,
+                  animation: 'mvPortalSpinRev 13s linear infinite',
+                }}
+              />
+              <div
+                className="relative rounded-xl overflow-hidden bg-zinc-900 shadow-xl ring-2 ring-white/20"
+                style={{ width: '64px', height: '96px', minWidth: '64px', minHeight: '96px' }}
+              >
+                {activeEasterEgg.poster ? (
+                  <img
+                    src={activeEasterEgg.poster}
+                    alt={activeEasterEgg.movieTitle}
+                    className="block w-full h-full object-cover"
+                    style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-fuchsia-900 to-zinc-950">
+                    <Sparkles className="w-6 h-6 text-amber-300" />
+                  </div>
+                )}
+              </div>
+            </div>
 
-            {/* Subtle pulsing emerald grid */}
-            <div
-              className="ee-anim pointer-events-none fixed inset-0"
-              aria-hidden="true"
-              style={{
-                backgroundImage:
-                  'linear-gradient(rgba(16,185,129,0.16) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.16) 1px, transparent 1px)',
-                backgroundSize: '46px 46px',
-                maskImage: 'radial-gradient(circle at 50% 50%, black 22%, transparent 85%)',
-                WebkitMaskImage: 'radial-gradient(circle at 50% 50%, black 22%, transparent 85%)',
-                animation: 'ddGridPulse 3.6s ease-in-out infinite',
-              }}
-            />
+            <div className="space-y-2.5">
+              <span
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase border"
+                style={{
+                  color: '#e879f9',
+                  borderColor: 'rgba(232,121,249,0.45)',
+                  backgroundColor: 'rgba(232,121,249,0.12)',
+                }}
+              >
+                <Sparkles className="w-3 h-3" />
+                Dimension Miroir
+              </span>
 
-            {/* Expanding shockwave rings */}
-            <div
-              className="ee-anim pointer-events-none fixed left-1/2 top-1/2 rounded-full"
-              aria-hidden="true"
-              style={{
-                width: '320px',
-                height: '320px',
-                borderStyle: 'solid',
-                borderColor: 'rgba(110,231,183,0.85)',
-                boxShadow: '0 0 36px rgba(16,185,129,0.6)',
-                animation: 'ddShockwave 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards',
-              }}
-            />
-            <div
-              className="ee-anim pointer-events-none fixed left-1/2 top-1/2 rounded-full"
-              aria-hidden="true"
-              style={{
-                width: '320px',
-                height: '320px',
-                borderStyle: 'solid',
-                borderColor: 'rgba(16,185,129,0.75)',
-                animation: 'ddShockwave 1.55s 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards',
-              }}
-            />
+              <h2
+                className="ee-anim text-2xl sm:text-3xl font-black tracking-tight text-white"
+                style={{ animation: 'mvChromatic 4.5s ease-in-out infinite' }}
+              >
+                Dimension Miroir débloquée
+              </h2>
 
-            {/* Sweeping green scanline */}
-            <div
-              className="ee-anim pointer-events-none fixed inset-x-0 top-0 h-24"
-              aria-hidden="true"
-              style={{
-                background: 'linear-gradient(180deg, transparent, rgba(52,211,153,0.22), transparent)',
-                animation: 'ddScan 5.2s linear infinite',
-              }}
-            />
+              <p className="text-sm text-zinc-300 italic leading-relaxed max-w-sm mx-auto">
+                « Les rêves sont des fenêtres sur la vie de nos autres moi. »
+              </p>
+            </div>
 
-            {/* Ambient emerald fog pools */}
-            <div
-              className="ee-anim pointer-events-none fixed -bottom-24 -left-16 w-80 h-80 rounded-full"
-              aria-hidden="true"
-              style={{
-                background: 'radial-gradient(circle, rgba(16,185,129,0.4), transparent 70%)',
-                filter: 'blur(36px)',
-                animation: 'ddFogPulse 7s ease-in-out infinite',
-              }}
-            />
-            <div
-              className="ee-anim pointer-events-none fixed -bottom-20 -right-16 w-96 h-96 rounded-full"
-              aria-hidden="true"
-              style={{
-                background: 'radial-gradient(circle, rgba(5,150,105,0.42), transparent 70%)',
-                filter: 'blur(40px)',
-                animation: 'ddFogPulse 8.5s 1s ease-in-out infinite',
-              }}
-            />
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setEasterEggReplayKey((k) => k + 1)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-zinc-100 text-xs font-bold transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Relancer
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveEasterEgg(null)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-white text-xs font-black shadow-lg transition hover:brightness-110"
+                style={{ background: 'linear-gradient(135deg, #c026d3, #0284c7)' }}
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
-            {/* Rising emerald energy embers */}
-            <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-              {EASTER_EGG_SPARKS.map((sp, idx) => (
-                <span
+      {/* EASTER EGG 2: AVENGERS: DOOMSDAY (effet vert, simple, sans stats) */}
+      {activeEasterEgg?.type === 'doomsday' && (
+        <div
+          key={`dd-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Protocole Doomsday — Easter Egg"
+          onClick={() => setActiveEasterEgg(null)}
+          className="fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex items-center justify-center p-4"
+          style={{
+            background: 'radial-gradient(circle at 50% 35%, rgba(16,185,129,0.28) 0%, rgba(6,78,59,0.34) 38%, rgba(2,12,7,0.98) 78%)',
+          }}
+        >
+          <div
+            className="ee-anim pointer-events-none fixed inset-0"
+            aria-hidden="true"
+            style={{
+              background: 'radial-gradient(circle at 50% 50%, rgba(110,231,183,0.92), rgba(16,185,129,0.55) 45%, transparent 80%)',
+              animation: 'ddFlash 0.85s ease-out forwards',
+            }}
+          />
+
+          <div
+            className="ee-anim pointer-events-none fixed inset-0"
+            aria-hidden="true"
+            style={{
+              backgroundImage:
+                'linear-gradient(rgba(16,185,129,0.16) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.16) 1px, transparent 1px)',
+              backgroundSize: '46px 46px',
+              maskImage: 'radial-gradient(circle at 50% 50%, black 22%, transparent 85%)',
+              WebkitMaskImage: 'radial-gradient(circle at 50% 50%, black 22%, transparent 85%)',
+              animation: 'ddGridPulse 3.6s ease-in-out infinite',
+            }}
+          />
+
+          <div
+            className="ee-anim pointer-events-none fixed left-1/2 top-1/2 rounded-full"
+            aria-hidden="true"
+            style={{
+              width: '320px',
+              height: '320px',
+              borderStyle: 'solid',
+              borderColor: 'rgba(110,231,183,0.85)',
+              boxShadow: '0 0 36px rgba(16,185,129,0.6)',
+              animation: 'ddShockwave 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            }}
+          />
+          <div
+            className="ee-anim pointer-events-none fixed left-1/2 top-1/2 rounded-full"
+            aria-hidden="true"
+            style={{
+              width: '320px',
+              height: '320px',
+              borderStyle: 'solid',
+              borderColor: 'rgba(16,185,129,0.75)',
+              animation: 'ddShockwave 1.55s 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            }}
+          />
+
+          <div
+            className="ee-anim pointer-events-none fixed inset-x-0 top-0 h-24"
+            aria-hidden="true"
+            style={{
+              background: 'linear-gradient(180deg, transparent, rgba(52,211,153,0.22), transparent)',
+              animation: 'ddScan 5.2s linear infinite',
+            }}
+          />
+
+          <div
+            className="ee-anim pointer-events-none fixed -bottom-24 -left-16 w-80 h-80 rounded-full"
+            aria-hidden="true"
+            style={{
+              background: 'radial-gradient(circle, rgba(16,185,129,0.4), transparent 70%)',
+              filter: 'blur(36px)',
+              animation: 'ddFogPulse 7s ease-in-out infinite',
+            }}
+          />
+          <div
+            className="ee-anim pointer-events-none fixed -bottom-20 -right-16 w-96 h-96 rounded-full"
+            aria-hidden="true"
+            style={{
+              background: 'radial-gradient(circle, rgba(5,150,105,0.42), transparent 70%)',
+              filter: 'blur(40px)',
+              animation: 'ddFogPulse 8.5s 1s ease-in-out infinite',
+            }}
+          />
+
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            {EASTER_EGG_SPARKS.map((sp, idx) => (
+              <span
+                key={idx}
+                className="ee-anim absolute rounded-full"
+                style={{
+                  left: sp.left,
+                  top: sp.top,
+                  width: `${sp.size}px`,
+                  height: `${sp.size}px`,
+                  backgroundColor: idx % 2 === 0 ? '#6ee7b7' : '#10b981',
+                  boxShadow: '0 0 12px rgba(52,211,153,0.95)',
+                  animation: `eeSparkRise ${sp.dur} linear ${sp.delay} infinite`,
+                }}
+              />
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Refermer"
+            className="fixed top-4 right-4 z-20 p-2.5 rounded-full bg-zinc-950/80 hover:bg-emerald-950 border border-emerald-500/45 text-emerald-200 backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ee-anim relative z-10 w-full max-w-md rounded-3xl bg-zinc-950/90 backdrop-blur-xl border border-emerald-500/50 p-7 sm:p-9 text-center space-y-5 my-auto"
+            style={{
+              boxShadow: '0 0 56px rgba(0,0,0,0.8), 0 0 38px rgba(16,185,129,0.28), inset 0 1px 0 rgba(110,231,183,0.25)',
+              animation: 'ddCardEnter 0.65s 0.25s cubic-bezier(0.16, 1, 0.3, 1) both',
+            }}
+          >
+            <div className="relative mx-auto flex items-center justify-center" style={{ width: '132px', height: '132px' }}>
+              <svg
+                viewBox="0 0 140 140"
+                className="ee-anim absolute inset-0 w-full h-full"
+                aria-hidden="true"
+                style={{
+                  filter: 'drop-shadow(0 0 12px rgba(16,185,129,0.75))',
+                  animation: 'mvPortalSpin 18s linear infinite',
+                }}
+              >
+                <polygon
+                  points="70,6 125,38 125,102 70,134 15,102 15,38"
+                  fill="none"
+                  stroke="#10b981"
+                  strokeWidth="2.5"
+                  strokeDasharray="16 6"
+                />
+                <polygon
+                  points="70,18 114,44 114,96 70,122 26,96 26,44"
+                  fill="none"
+                  stroke="#6ee7b7"
+                  strokeWidth="1.2"
+                  opacity="0.7"
+                />
+              </svg>
+
+              <div
+                className="relative rounded-xl overflow-hidden bg-zinc-900 ring-2 ring-emerald-400/70"
+                style={{
+                  width: '64px',
+                  height: '96px',
+                  minWidth: '64px',
+                  minHeight: '96px',
+                  boxShadow: '0 0 22px rgba(16,185,129,0.45)',
+                }}
+              >
+                {activeEasterEgg.poster ? (
+                  <img
+                    src={activeEasterEgg.poster}
+                    alt={activeEasterEgg.movieTitle}
+                    className="block w-full h-full object-cover"
+                    style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-emerald-900 to-zinc-950">
+                    <ShieldCheck className="w-7 h-7 text-emerald-300" />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-400/45">
+                <ShieldCheck className="w-3 h-3" />
+                Latvérie · Doomsday
+              </span>
+
+              <h2
+                className="ee-anim text-2xl sm:text-3xl font-black tracking-wide uppercase text-emerald-100"
+                style={{ animation: 'ddTitleFlicker 4s ease-in-out infinite' }}
+              >
+                Le Jour du Jugement
+              </h2>
+
+              <p className="text-sm text-emerald-100/75 italic leading-relaxed max-w-sm mx-auto">
+                « Aucun univers ne survivra à un mauvais classement. »
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setEasterEggReplayKey((k) => k + 1)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-950/80 hover:bg-emerald-900/70 border border-emerald-500/45 text-emerald-200 text-xs font-bold transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Rejouer
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveEasterEgg(null)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-black shadow-lg shadow-emerald-950/70 transition"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EASTER EGG 3: AVENGERS: ENDGAME — PORTAIL DE STRANGE (« Sur ta gauche… ») */}
+      {activeEasterEgg?.type === 'endgame' && (
+        <div
+          key={`eg-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Portail Avengers: Endgame — Easter Egg"
+          onClick={() => setActiveEasterEgg(null)}
+          className="fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex items-center justify-center p-4"
+          style={{
+            background: 'radial-gradient(circle at 50% 45%, rgba(234,88,12,0.34) 0%, rgba(120,53,15,0.22) 38%, rgba(9,5,2,0.98) 78%)',
+          }}
+        >
+          <div
+            className="pointer-events-none fixed inset-0 flex items-center justify-center"
+            aria-hidden="true"
+          >
+            <div
+              className="ee-anim rounded-full"
+              style={{
+                width: 'min(94vw, 620px)',
+                height: 'min(94vw, 620px)',
+                background: 'radial-gradient(circle, rgba(254,240,138,0.85) 0%, rgba(245,158,11,0.5) 42%, rgba(234,88,12,0.18) 65%, transparent 78%)',
+                filter: 'blur(26px)',
+                animation: 'egPortalFlare 1.2s ease-out forwards',
+              }}
+            />
+          </div>
+
+          <div
+            className="ee-anim pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden"
+            aria-hidden="true"
+            style={{ animation: 'egPortalExpand 1.05s cubic-bezier(0.16, 1, 0.3, 1) both' }}
+          >
+            <svg
+              viewBox="0 0 460 460"
+              className="ee-anim w-[min(96vw,640px)] h-[min(96vw,640px)]"
+              style={{
+                filter: 'drop-shadow(0 0 18px rgba(251,146,60,0.95)) drop-shadow(0 0 40px rgba(245,158,11,0.65))',
+                animation: 'mvPortalSpin 14s linear infinite',
+              }}
+            >
+              <circle cx="230" cy="230" r="196" fill="none" stroke="#f59e0b" strokeWidth="10" strokeDasharray="34 10 12 8 6 6" opacity="0.9" />
+              <circle cx="230" cy="230" r="184" fill="none" stroke="#fef08a" strokeWidth="3.5" strokeDasharray="18 14 4 12" />
+              <circle cx="230" cy="230" r="172" fill="none" stroke="#ea580c" strokeWidth="5" strokeDasharray="24 8 8 10" opacity="0.85" />
+              <circle cx="230" cy="230" r="208" fill="none" stroke="#fb923c" strokeWidth="2.5" strokeDasharray="8 18 3 16" opacity="0.8" />
+            </svg>
+          </div>
+
+          <div
+            className="pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden"
+            aria-hidden="true"
+          >
+            <svg
+              viewBox="0 0 460 460"
+              className="ee-anim w-[min(98vw,680px)] h-[min(98vw,680px)]"
+              style={{
+                opacity: 0.75,
+                animation: 'mvPortalSpinRev 20s linear infinite',
+              }}
+            >
+              <circle cx="230" cy="230" r="214" fill="none" stroke="#fde047" strokeWidth="2" strokeDasharray="5 22 2 14" />
+              <circle cx="230" cy="230" r="160" fill="none" stroke="#fbbf24" strokeWidth="1.5" strokeDasharray="10 16" opacity="0.7" />
+            </svg>
+          </div>
+
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            {EASTER_EGG_SPARKS.map((sp, idx) => (
+              <span
+                key={idx}
+                className="ee-anim absolute rounded-full"
+                style={{
+                  left: sp.left,
+                  top: sp.top,
+                  width: `${sp.size}px`,
+                  height: `${sp.size}px`,
+                  backgroundColor: idx % 2 === 0 ? '#fef08a' : '#f97316',
+                  boxShadow: '0 0 12px rgba(251,191,36,0.95)',
+                  animation: `eeSparkRise ${sp.dur} linear ${sp.delay} infinite`,
+                }}
+              />
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Refermer le portail"
+            className="fixed top-4 right-4 z-20 p-2.5 rounded-full bg-zinc-950/80 hover:bg-amber-950 border border-amber-500/45 text-amber-200 backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ee-anim relative z-10 w-full max-w-md rounded-3xl bg-zinc-950/85 backdrop-blur-xl border border-amber-500/55 p-7 sm:p-9 text-center space-y-5 my-auto"
+            style={{
+              boxShadow: '0 0 60px rgba(0,0,0,0.8), 0 0 42px rgba(245,158,11,0.3)',
+              animation: 'egCardStepOut 0.75s 0.3s cubic-bezier(0.16, 1, 0.3, 1) both',
+            }}
+          >
+            <div className="relative mx-auto flex items-center justify-center" style={{ width: '136px', height: '136px' }}>
+              <div
+                className="ee-anim absolute inset-0 rounded-full"
+                style={{
+                  border: '4px dashed #f59e0b',
+                  boxShadow: '0 0 24px rgba(249,115,22,0.75), inset 0 0 20px rgba(253,224,71,0.4)',
+                  animation: 'mvPortalSpin 6s linear infinite',
+                }}
+              />
+              <div
+                className="ee-anim absolute inset-2 rounded-full"
+                style={{
+                  border: '2px dotted #fef08a',
+                  animation: 'mvPortalSpinRev 10s linear infinite',
+                }}
+              />
+              <div
+                className="relative rounded-xl overflow-hidden bg-zinc-900 ring-2 ring-amber-400/70 shadow-xl"
+                style={{ width: '64px', height: '96px', minWidth: '64px', minHeight: '96px' }}
+              >
+                {activeEasterEgg.poster ? (
+                  <img
+                    src={activeEasterEgg.poster}
+                    alt={activeEasterEgg.movieTitle}
+                    className="block w-full h-full object-cover"
+                    style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-amber-800 to-zinc-950">
+                    <Flame className="w-7 h-7 text-amber-300" />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-amber-500/15 text-amber-300 border border-amber-400/45">
+                <Sparkles className="w-3 h-3" />
+                Portail ouvert · Endgame
+              </span>
+
+              <h2
+                className="text-2xl sm:text-3xl font-black tracking-tight text-amber-100"
+                style={{ textShadow: '0 0 24px rgba(245,158,11,0.55)' }}
+              >
+                « Sur ta gauche… »
+              </h2>
+
+              <p className="text-sm text-amber-100/80 leading-relaxed max-w-sm mx-auto">
+                Tu croyais vraiment affronter ça tout seul ? Les renforts arrivent. Avengers… rassemblement !
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setEasterEggReplayKey((k) => k + 1)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-950/75 hover:bg-amber-900/70 border border-amber-500/45 text-amber-200 text-xs font-bold transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Rouvrir le portail
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveEasterEgg(null)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-zinc-950 text-xs font-black shadow-lg transition hover:brightness-110"
+                style={{ background: 'linear-gradient(135deg, #fbbf24, #f97316)' }}
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EASTER EGG 4: AVENGERS: SECRET WARS — DIEU EMPEREUR DOOM (blanc, riche, craques vertes) */}
+      {activeEasterEgg?.type === 'secret-wars' && (
+        <div
+          key={`sw-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Secret Wars — Dieu Empereur Doom"
+          onClick={() => setActiveEasterEgg(null)}
+          className="ee-anim fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex items-center justify-center p-4"
+          style={{
+            background: 'radial-gradient(circle at 50% 35%, #ffffff 0%, #f4faf6 42%, #e4f0e8 78%, #d2e4d8 100%)',
+            animation: 'swFadeIn 0.55s ease-out both',
+          }}
+        >
+          <div className="pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
+            <svg
+              viewBox="0 0 500 500"
+              className="ee-anim w-[min(92vw,620px)] h-[min(92vw,620px)]"
+              style={{
+                opacity: 0.45,
+                animation: 'mvPortalSpin 40s linear infinite',
+              }}
+            >
+              <circle cx="250" cy="250" r="230" fill="none" stroke="#94a3b8" strokeWidth="1" strokeDasharray="6 6" />
+              <circle cx="250" cy="250" r="210" fill="none" stroke="#059669" strokeWidth="1.2" opacity="0.5" />
+              <polygon points="250,35 436,142 436,358 250,465 64,358 64,142" fill="none" stroke="#047857" strokeWidth="1.2" opacity="0.4" />
+              <polygon points="250,70 406,160 406,340 250,430 94,340 94,160" fill="none" stroke="#a3b1aa" strokeWidth="0.9" />
+            </svg>
+          </div>
+
+          <svg
+            viewBox="0 0 1000 1000"
+            preserveAspectRatio="none"
+            className="ee-anim pointer-events-none fixed inset-0 w-full h-full"
+            aria-hidden="true"
+            style={{ animation: 'swCrackPulse 3.8s ease-in-out 0.9s infinite' }}
+          >
+            {SECRET_WARS_CRACKS.map((d, idx) => (
+              <g key={idx}>
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="#10b981"
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeOpacity="0.22"
+                  strokeDasharray="900"
+                  className="ee-anim"
+                  style={{ animation: `swCrackDraw 0.9s ${idx * 0.06}s cubic-bezier(0.22, 1, 0.36, 1) both` }}
+                />
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="#059669"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeOpacity="0.85"
+                  strokeDasharray="900"
+                  className="ee-anim"
+                  style={{ animation: `swCrackDraw 0.85s ${idx * 0.06}s cubic-bezier(0.22, 1, 0.36, 1) both` }}
+                />
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="#a7f3d0"
+                  strokeWidth="1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeOpacity="0.9"
+                  strokeDasharray="900"
+                  className="ee-anim"
+                  style={{ animation: `swCrackDraw 0.85s ${idx * 0.06 + 0.08}s cubic-bezier(0.22, 1, 0.36, 1) both` }}
+                />
+              </g>
+            ))}
+          </svg>
+
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Fermer"
+            className="fixed top-4 right-4 z-20 p-2.5 rounded-full bg-white/85 hover:bg-emerald-50 border border-emerald-600/30 text-emerald-950 shadow-lg backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ee-anim relative z-10 w-full max-w-md rounded-3xl bg-white/95 backdrop-blur-xl p-7 sm:p-9 text-center space-y-5 my-auto overflow-hidden"
+            style={{
+              border: '1.5px solid rgba(5,150,105,0.35)',
+              boxShadow: '0 24px 60px rgba(6,78,59,0.16), 0 0 34px rgba(16,185,129,0.18), inset 0 1px 0 rgba(255,255,255,1)',
+              animation: 'mvCardEnter 0.7s 0.2s cubic-bezier(0.16, 1, 0.3, 1) both',
+            }}
+          >
+            <svg viewBox="0 0 120 80" className="pointer-events-none absolute top-0 left-0 w-24 h-16 opacity-60" aria-hidden="true">
+              <path d="M 0 28 L 28 38 L 46 22 L 72 44" fill="none" stroke="#10b981" strokeWidth="1.6" strokeLinecap="round" />
+              <path d="M 28 38 L 38 62" fill="none" stroke="#059669" strokeWidth="1.1" strokeLinecap="round" />
+            </svg>
+            <svg viewBox="0 0 120 80" className="pointer-events-none absolute bottom-0 right-0 w-24 h-16 opacity-60" aria-hidden="true">
+              <path d="M 120 52 L 88 42 L 70 58 L 42 36" fill="none" stroke="#10b981" strokeWidth="1.6" strokeLinecap="round" />
+              <path d="M 88 42 L 78 18" fill="none" stroke="#059669" strokeWidth="1.1" strokeLinecap="round" />
+            </svg>
+
+            <div className="relative mx-auto flex items-center justify-center" style={{ width: '132px', height: '132px' }}>
+              <div
+                className="absolute inset-0 rounded-full"
+                style={{
+                  border: '2px solid rgba(5,150,105,0.45)',
+                  boxShadow: '0 0 20px rgba(16,185,129,0.22), inset 0 0 14px rgba(16,185,129,0.12)',
+                }}
+              />
+              <div
+                className="ee-anim absolute inset-2 rounded-full"
+                style={{
+                  border: '1px dashed rgba(4,120,87,0.45)',
+                  animation: 'mvPortalSpin 20s linear infinite',
+                }}
+              />
+              <div
+                className="relative rounded-xl overflow-hidden bg-emerald-50 ring-2 ring-emerald-500/40 shadow-lg"
+                style={{ width: '64px', height: '96px', minWidth: '64px', minHeight: '96px' }}
+              >
+                {activeEasterEgg.poster ? (
+                  <img
+                    src={activeEasterEgg.poster}
+                    alt={activeEasterEgg.movieTitle}
+                    className="block w-full h-full object-cover"
+                    style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-emerald-100 to-white">
+                    <Crown className="w-7 h-7 text-emerald-700" />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-emerald-500/10 text-emerald-800 border border-emerald-600/30">
+                <Crown className="w-3 h-3 text-emerald-600" />
+                Battleworld · Secret Wars
+              </span>
+
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 leading-tight">
+                Célébrons le{' '}
+                <span className="text-emerald-700">Dieu Empereur Doom</span>
+              </h2>
+
+              <p className="text-sm text-slate-600 italic leading-relaxed max-w-sm mx-auto">
+                Tout ce qui subsiste existe par sa seule volonté.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setEasterEggReplayKey((k) => k + 1)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-600/30 text-emerald-900 text-xs font-bold transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Rejouer
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveEasterEgg(null)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-black shadow-lg shadow-emerald-900/20 transition"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EASTER EGG 5: SPIDER-MAN: BRAND NEW DAY (toile d'araignée) */}
+      {activeEasterEgg?.type === 'brand-new-day' && (
+        <div
+          key={`sp-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Spider-Man: Brand New Day — Easter Egg"
+          onClick={() => setActiveEasterEgg(null)}
+          className="fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex items-center justify-center p-4"
+          style={{
+            background: 'radial-gradient(circle at 22% 20%, rgba(220,38,38,0.28) 0%, transparent 45%), radial-gradient(circle at 80% 78%, rgba(37,99,235,0.30) 0%, transparent 48%), #060913',
+          }}
+        >
+          <div
+            className="ee-anim pointer-events-none fixed inset-0 bg-white"
+            aria-hidden="true"
+            style={{ animation: 'spFlash 0.38s ease-out forwards' }}
+          />
+
+          <div
+            className="ee-anim pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden"
+            aria-hidden="true"
+            style={{ animation: 'spWebShoot 0.55s cubic-bezier(0.16, 1, 0.3, 1) both' }}
+          >
+            <svg
+              viewBox="0 0 800 800"
+              className="w-[min(125vmax,980px)] h-[min(125vmax,980px)]"
+              style={{
+                opacity: 0.42,
+                filter: 'drop-shadow(0 0 6px rgba(255,255,255,0.35))',
+              }}
+            >
+              {SPIDER_WEB_SPOKES.map((sp, idx) => (
+                <line
+                  key={`spoke-${idx}`}
+                  x1="400"
+                  y1="400"
+                  x2={sp.x2}
+                  y2={sp.y2}
+                  stroke="#e2e8f0"
+                  strokeWidth="1.6"
+                />
+              ))}
+              {SPIDER_WEB_RINGS.map((d, idx) => (
+                <path
+                  key={`ring-${idx}`}
+                  d={d}
+                  fill="none"
+                  stroke="#f1f5f9"
+                  strokeWidth={idx % 2 === 0 ? '1.8' : '1.2'}
+                  strokeOpacity="0.9"
+                />
+              ))}
+            </svg>
+          </div>
+
+          <div
+            className="pointer-events-none fixed top-0 left-1/2 -translate-x-1/2 w-[2px] h-1/2 bg-gradient-to-b from-white/70 via-slate-200/45 to-transparent"
+            aria-hidden="true"
+          />
+
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Fermer"
+            className="fixed top-4 right-4 z-20 p-2.5 rounded-full bg-zinc-950/80 hover:bg-red-950 border border-white/20 text-white backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ee-anim relative z-10 w-full max-w-md rounded-3xl bg-slate-950/90 backdrop-blur-xl border border-red-500/50 p-7 sm:p-9 text-center space-y-5 my-auto"
+            style={{
+              boxShadow: '0 0 54px rgba(0,0,0,0.75), 0 0 30px rgba(220,38,38,0.22), 0 0 30px rgba(37,99,235,0.2)',
+              animation: 'mvCardEnter 0.5s 0.12s cubic-bezier(0.16, 1, 0.3, 1) both, spSwing 5.5s ease-in-out 0.7s infinite',
+              transformOrigin: 'top center',
+            }}
+          >
+            <div className="relative mx-auto flex items-center justify-center" style={{ width: '112px', height: '112px' }}>
+              <div
+                className="relative rounded-xl overflow-hidden bg-zinc-900 ring-2 ring-red-500/70 shadow-xl"
+                style={{ width: '68px', height: '102px', minWidth: '68px', minHeight: '102px', boxShadow: '0 0 22px rgba(59,130,246,0.35)' }}
+              >
+                {activeEasterEgg.poster ? (
+                  <img
+                    src={activeEasterEgg.poster}
+                    alt={activeEasterEgg.movieTitle}
+                    className="block w-full h-full object-cover"
+                    style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-red-800 to-blue-950">
+                    <Sparkles className="w-6 h-6 text-white" />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-red-500/15 text-red-300 border border-red-400/45">
+                THWIP ! · Brand New Day
+              </span>
+
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white leading-snug">
+                Salut, c&apos;est Pet… ehm,{' '}
+                <span className="text-red-400">Spider-Man</span> haha
+              </h2>
+
+              <p className="text-sm text-slate-300 leading-relaxed max-w-sm mx-auto">
+                Oups, j&apos;ai failli vendre la mèche… promis, notre secret reste bien accroché dans la toile.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setEasterEggReplayKey((k) => k + 1)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-950/75 hover:bg-blue-900/70 border border-blue-500/45 text-blue-200 text-xs font-bold transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Tirer une toile
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveEasterEgg(null)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black shadow-lg shadow-red-950/60 transition"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EASTER EGG 6: DEADPOOL & WOLVERINE (faux sang + monde des licornes arc-en-ciel) */}
+      {activeEasterEgg?.type === 'deadpool-wolverine' && (
+        <div
+          key={`dp-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Deadpool & Wolverine — Monde des licornes"
+          onClick={() => setActiveEasterEgg(null)}
+          className="fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex items-center justify-center p-4"
+          style={{
+            background: '#220308',
+          }}
+        >
+          <div
+            className="ee-anim pointer-events-none fixed inset-0"
+            aria-hidden="true"
+            style={{
+              background: 'linear-gradient(125deg, #ff6ec7 0%, #fbbf24 22%, #4ade80 44%, #38bdf8 68%, #a855f7 88%, #ff6ec7 100%)',
+              backgroundSize: '260% 260%',
+              animation: 'dpRainbowReveal 1.15s ease-out both, dpRainbowFlow 7s linear infinite',
+            }}
+          />
+
+          <svg
+            viewBox="0 0 800 450"
+            className="ee-anim pointer-events-none fixed bottom-0 left-1/2 -translate-x-1/2 w-[min(120vw,900px)] h-auto opacity-80"
+            aria-hidden="true"
+            style={{ animation: 'dpRainbowReveal 1.25s ease-out both' }}
+          >
+            <path d="M 40 430 A 360 360 0 0 1 760 430" fill="none" stroke="#ff5c8d" strokeWidth="30" strokeLinecap="round" opacity="0.65" />
+            <path d="M 75 430 A 325 325 0 0 1 725 430" fill="none" stroke="#ffb703" strokeWidth="28" strokeLinecap="round" opacity="0.65" />
+            <path d="M 110 430 A 290 290 0 0 1 690 430" fill="none" stroke="#34d399" strokeWidth="26" strokeLinecap="round" opacity="0.65" />
+            <path d="M 145 430 A 255 255 0 0 1 655 430" fill="none" stroke="#38bdf8" strokeWidth="24" strokeLinecap="round" opacity="0.65" />
+            <path d="M 180 430 A 220 220 0 0 1 620 430" fill="none" stroke="#a855f7" strokeWidth="22" strokeLinecap="round" opacity="0.65" />
+          </svg>
+
+          <svg
+            viewBox="0 0 1200 180"
+            preserveAspectRatio="none"
+            className="ee-anim pointer-events-none fixed top-0 inset-x-0 w-full h-24 sm:h-32 z-10"
+            aria-hidden="true"
+            style={{ transformOrigin: 'top center', animation: 'dpBloodDrip 0.6s cubic-bezier(0.22, 1, 0.36, 1) both' }}
+          >
+            <path
+              d="M0 0 H1200 V36 Q1165 36 1158 78 Q1152 108 1138 108 Q1124 108 1122 62 Q1118 32 1070 34 Q1025 36 1018 118 Q1010 155 994 155 Q978 155 974 96 Q970 34 910 30 Q865 28 860 66 Q854 90 842 90 Q830 90 826 50 Q818 28 730 34 Q688 38 682 102 Q676 132 662 132 Q648 132 642 82 Q634 30 540 32 Q492 34 486 72 Q480 96 468 96 Q456 96 452 58 Q444 28 360 34 Q312 38 306 112 Q298 148 282 148 Q266 148 262 88 Q256 32 175 30 Q124 28 118 82 Q112 112 98 112 Q84 112 78 64 Q72 34 0 36 Z"
+              fill="#b91c1c"
+            />
+            <ellipse cx="148" cy="18" rx="18" ry="5" fill="#fca5a5" opacity="0.35" />
+            <ellipse cx="412" cy="16" rx="22" ry="5" fill="#fca5a5" opacity="0.35" />
+            <ellipse cx="775" cy="18" rx="24" ry="5" fill="#fca5a5" opacity="0.35" />
+            <ellipse cx="1055" cy="16" rx="20" ry="5" fill="#fca5a5" opacity="0.35" />
+          </svg>
+
+          <svg viewBox="0 0 180 180" className="ee-anim pointer-events-none fixed bottom-2 left-2 w-28 sm:w-36 h-28 sm:h-36 z-10" aria-hidden="true" style={{ animation: 'dpBloodPop 0.45s cubic-bezier(0.16, 1, 0.3, 1) both' }}>
+            <circle cx="52" cy="128" r="30" fill="#b91c1c" />
+            <circle cx="88" cy="108" r="14" fill="#dc2626" />
+            <circle cx="24" cy="96" r="10" fill="#b91c1c" />
+            <circle cx="110" cy="138" r="9" fill="#991b1b" />
+            <circle cx="72" cy="78" r="7" fill="#dc2626" />
+            <circle cx="128" cy="102" r="5" fill="#ef4444" />
+          </svg>
+          <svg viewBox="0 0 180 180" className="ee-anim pointer-events-none fixed bottom-2 right-2 w-28 sm:w-36 h-28 sm:h-36 z-10" aria-hidden="true" style={{ animation: 'dpBloodPop 0.45s 0.06s cubic-bezier(0.16, 1, 0.3, 1) both' }}>
+            <circle cx="126" cy="126" r="28" fill="#b91c1c" />
+            <circle cx="90" cy="112" r="13" fill="#dc2626" />
+            <circle cx="154" cy="88" r="9" fill="#991b1b" />
+            <circle cx="66" cy="142" r="8" fill="#dc2626" />
+            <circle cx="108" cy="80" r="6" fill="#ef4444" />
+          </svg>
+
+          <div className="pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden z-10" aria-hidden="true">
+            <div className="relative w-full max-w-xl h-40 -rotate-12 flex flex-col justify-between">
+              {[0, 0.06, 0.12].map((delay, idx) => (
+                <div
                   key={idx}
-                  className="ee-anim absolute rounded-full"
+                  className="ee-anim h-2.5 w-full rounded-full"
                   style={{
-                    left: sp.left,
-                    top: sp.top,
-                    width: `${sp.size}px`,
-                    height: `${sp.size}px`,
-                    backgroundColor: idx % 2 === 0 ? '#6ee7b7' : '#10b981',
-                    boxShadow: '0 0 12px rgba(52,211,153,0.95)',
-                    animation: `eeSparkRise ${sp.dur} linear ${sp.delay} infinite`,
+                    background: 'linear-gradient(90deg, transparent, #fde047, #fef9c3, #dc2626, transparent)',
+                    boxShadow: '0 0 18px rgba(250,204,21,0.9)',
+                    transformOrigin: 'left center',
+                    animation: `dpSlashDraw 0.65s ${delay}s ease-out both`,
                   }}
                 />
               ))}
             </div>
+          </div>
 
-            {/* Close top-right */}
-            <button
-              type="button"
-              onClick={() => setActiveEasterEgg(null)}
-              aria-label="Refermer le protocole"
-              className="fixed top-4 right-4 z-20 p-2.5 rounded-full bg-zinc-950/80 hover:bg-emerald-950 border border-emerald-500/45 text-emerald-200 backdrop-blur-md transition"
-            >
-              <X className="w-5 h-5" />
-            </button>
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            {UNICORN_CONFETTI.map((cf, idx) => (
+              <span
+                key={idx}
+                className="ee-anim absolute rounded-full"
+                style={{
+                  left: cf.left,
+                  top: cf.top,
+                  width: `${cf.size}px`,
+                  height: `${cf.size}px`,
+                  backgroundColor: cf.color,
+                  boxShadow: `0 0 12px ${cf.color}`,
+                  animation: `dpConfettiFloat ${cf.dur} ease-in-out ${cf.delay} infinite`,
+                }}
+              />
+            ))}
+          </div>
 
-            {/* Mystery Doom Card */}
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="ee-anim relative z-10 w-full max-w-lg rounded-3xl bg-zinc-950/90 backdrop-blur-xl border border-emerald-500/50 p-6 sm:p-8 text-center space-y-5 my-auto"
-              style={{
-                boxShadow: '0 0 56px rgba(0,0,0,0.8), 0 0 38px rgba(16,185,129,0.28), inset 0 1px 0 rgba(110,231,183,0.25)',
-                animation: 'ddCardEnter 0.65s 0.25s cubic-bezier(0.16, 1, 0.3, 1) both',
-              }}
-            >
-              {/* Hexagonal green seal SVG + Poster */}
-              <div className="relative mx-auto flex items-center justify-center" style={{ width: '132px', height: '132px' }}>
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Fermer"
+            className="fixed top-4 right-4 z-30 p-2.5 rounded-full bg-zinc-950/80 hover:bg-zinc-900 border border-white/30 text-white backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ee-anim relative z-20 w-full max-w-md rounded-3xl p-[2.5px] shadow-2xl my-auto"
+            style={{
+              background: 'linear-gradient(125deg, #ff6ec7, #fde047, #4ade80, #38bdf8, #a855f7, #ff6ec7)',
+              backgroundSize: '260% 260%',
+              animation: 'dpCardEnter 0.6s 0.45s cubic-bezier(0.16, 1, 0.3, 1) both, dpRainbowFlow 5s linear infinite',
+            }}
+          >
+            <div className="rounded-[22px] bg-zinc-950/90 backdrop-blur-xl p-7 sm:p-8 text-center space-y-4">
+              <div className="flex items-center justify-center gap-4">
                 <svg
-                  viewBox="0 0 140 140"
-                  className="ee-anim absolute inset-0 w-full h-full"
+                  viewBox="0 0 96 96"
+                  className="ee-anim w-20 h-20 shrink-0"
                   aria-hidden="true"
                   style={{
-                    filter: 'drop-shadow(0 0 12px rgba(16,185,129,0.75))',
-                    animation: 'mvPortalSpin 18s linear infinite',
+                    filter: 'drop-shadow(0 0 14px rgba(255,110,199,0.55))',
+                    animation: 'dpUnicornBounce 2.6s ease-in-out infinite',
                   }}
                 >
-                  <polygon
-                    points="70,6 125,38 125,102 70,134 15,102 15,38"
-                    fill="none"
-                    stroke="#10b981"
-                    strokeWidth="2.5"
-                    strokeDasharray="16 6"
+                  <polygon points="48,6 39,34 57,34" fill="#fde047" stroke="#f59e0b" strokeWidth="2" strokeLinejoin="round" />
+                  <line x1="42" y1="24" x2="54" y2="20" stroke="#f59e0b" strokeWidth="1.5" />
+                  <line x1="44" y1="16" x2="52" y2="13" stroke="#f59e0b" strokeWidth="1.5" />
+                  <path d="M 28 34 Q 14 40 16 58 Q 22 48 30 48 Z" fill="#ff6ec7" />
+                  <path d="M 26 44 Q 10 54 14 74 Q 22 64 32 60 Z" fill="#a855f7" />
+                  <path d="M 28 54 Q 14 68 20 84 Q 28 74 36 68 Z" fill="#38bdf8" />
+                  <path d="M 32 62 Q 24 76 30 88 Q 36 78 42 74 Z" fill="#4ade80" />
+                  <path
+                    d="M 32 34 Q 48 24 64 34 L 74 56 Q 76 68 62 72 Q 52 74 44 68 L 36 78 L 28 52 Z"
+                    fill="#ffffff"
+                    stroke="#f472b6"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
                   />
-                  <polygon
-                    points="70,18 114,44 114,96 70,122 26,96 26,44"
-                    fill="none"
-                    stroke="#6ee7b7"
-                    strokeWidth="1.2"
-                    opacity="0.7"
-                  />
+                  <polygon points="34,35 28,18 44,29" fill="#ffffff" stroke="#f472b6" strokeWidth="2" strokeLinejoin="round" />
+                  <polygon points="34,31 31,22 40,28" fill="#fbcfe8" />
+                  <path d="M 50 48 Q 55 43 60 48" fill="none" stroke="#18181b" strokeWidth="2.5" strokeLinecap="round" />
+                  <ellipse cx="64" cy="56" rx="4.5" ry="2.5" fill="#f9a8d4" opacity="0.8" />
+                  <path d="M 60 64 Q 65 67 69 63" fill="none" stroke="#52525b" strokeWidth="2" strokeLinecap="round" />
                 </svg>
 
                 <div
-                  className="relative rounded-xl overflow-hidden bg-zinc-900 ring-2 ring-emerald-400/70"
-                  style={{
-                    width: '64px',
-                    height: '96px',
-                    minWidth: '64px',
-                    minHeight: '96px',
-                    boxShadow: '0 0 22px rgba(16,185,129,0.45)',
-                  }}
+                  className="relative rounded-xl overflow-hidden bg-zinc-900 ring-2 ring-pink-400/70 shadow-xl shrink-0"
+                  style={{ width: '60px', height: '90px', minWidth: '60px', minHeight: '90px' }}
                 >
                   {activeEasterEgg.poster ? (
                     <img
@@ -8801,99 +9514,57 @@ export default function App() {
                       style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-emerald-900 to-zinc-950">
-                      <ShieldCheck className="w-7 h-7 text-emerald-300" />
+                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-red-700 to-yellow-500">
+                      <Sparkles className="w-6 h-6 text-white" />
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-400/45">
-                  <ShieldCheck className="w-3 h-3" />
-                  LATVÉRIE · PROTOCOLE DOOMSDAY
+              <div className="space-y-2.5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-pink-500/20 text-pink-200 border border-pink-400/50">
+                  <Sparkles className="w-3 h-3" />
+                  Deadpool &amp; Wolverine
                 </span>
 
                 <h2
-                  className="ee-anim text-2xl sm:text-3xl font-black tracking-wide uppercase text-emerald-100"
-                  style={{ animation: 'ddTitleFlicker 4s ease-in-out infinite' }}
+                  className="ee-anim text-2xl sm:text-3xl font-black tracking-tight leading-snug bg-clip-text text-transparent"
+                  style={{
+                    backgroundImage: 'linear-gradient(90deg, #ff6ec7, #fde047, #4ade80, #38bdf8, #c084fc, #ff6ec7)',
+                    backgroundSize: '240% 100%',
+                    animation: 'dpRainbowFlow 4s linear infinite',
+                  }}
                 >
-                  Le Jour du Jugement
+                  Bienvenue au monde des licornes !
                 </h2>
 
-                <p className="text-xs sm:text-sm text-emerald-100/75 leading-relaxed max-w-md mx-auto">
-                  Tu as cliqué 10 fois sur le sceau… une énergie verte vient de traverser tout le Multivers.
+                <p className="text-sm text-zinc-200 leading-relaxed max-w-sm mx-auto">
+                  Relax, c&apos;était du faux sang… enfin presque. Des arcs-en-ciel, des paillettes et zéro censure !
                 </p>
               </div>
-
-              {/* Doomsday stats */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left">
-                <div className="rounded-xl bg-emerald-950/40 border border-emerald-500/30 p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400/80">
-                    {movieAvg !== null ? 'Ton verdict' : myHype ? 'Ta hype' : 'Statut'}
-                  </p>
-                  <p className="text-base font-black text-emerald-100 mt-0.5">
-                    {movieAvg !== null
-                      ? `${formatRating(movieAvg)}/10`
-                      : myHype
-                      ? `${formatRating(myHype.level)}/10`
-                      : 'En attente'}
-                  </p>
-                  <p className="text-[10px] text-emerald-300/60 truncate mt-0.5">
-                    {activeEasterEgg.movieTitle}
-                  </p>
-                </div>
-
-                <div className="rounded-xl bg-emerald-950/40 border border-emerald-500/30 p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400/80">
-                    Films MCU jugés
-                  </p>
-                  <p className="text-base font-black text-emerald-100 mt-0.5">
-                    {stats.mcuMovies.seenCount}/{stats.mcuMovies.totalCount}
-                  </p>
-                  <p className="text-[10px] text-emerald-300/60 truncate mt-0.5">
-                    {stats.mcuMovies.pct}% complété
-                  </p>
-                </div>
-
-                <div className="rounded-xl bg-emerald-950/40 border border-emerald-500/30 p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400/80">
-                    À juger encore
-                  </p>
-                  <p className="text-base font-black text-emerald-100 mt-0.5">
-                    {remainingCount}
-                  </p>
-                  <p className="text-[10px] text-emerald-300/60 truncate mt-0.5">
-                    titres au catalogue
-                  </p>
-                </div>
-              </div>
-
-              <p className="text-xs italic text-emerald-200/70">
-                « Aucun univers ne survivra à un mauvais classement. »
-              </p>
 
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => setEasterEggReplayKey((k) => k + 1)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-950/80 hover:bg-emerald-900/70 border border-emerald-500/45 text-emerald-200 text-xs font-bold transition"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs font-bold transition"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  Surcharge verte
+                  Plus d&apos;arcs-en-ciel
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveEasterEgg(null)}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-black shadow-lg shadow-emerald-950/70 transition"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-zinc-950 text-xs font-black shadow-lg transition hover:brightness-110"
+                  style={{ background: 'linear-gradient(135deg, #f472b6, #fde047, #38bdf8)' }}
                 >
-                  Refermer la faille
+                  Fermer
                 </button>
               </div>
             </div>
           </div>
-        );
-      })()}
+        </div>
+      )}
 
       {/* MOBILE SW UPDATE BANNER */}
       {swUpdateAvailable && (
