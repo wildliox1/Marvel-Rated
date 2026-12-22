@@ -238,6 +238,7 @@ export default function App() {
   // Viewing form inside Movie Modal
   const [newRating, setNewRating] = useState(8);
   const [newDate, setNewDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [newDateUnknown, setNewDateUnknown] = useState(false);
   const [newContext, setNewContext] = useState('Maison (Solo)');
   const [newNotes, setNewNotes] = useState('');
   const [newTags, setNewTags] = useState([]);
@@ -648,7 +649,7 @@ export default function App() {
     const entry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       rating: Number(newRating),
-      date: newDate,
+      date: newDateUnknown ? '' : newDate,
       context: newContext,
       notes: newNotes.trim(),
       tags: newTags,
@@ -660,6 +661,7 @@ export default function App() {
     }));
     setNewNotes('');
     setNewTags([]);
+    setNewDateUnknown(false);
   }
 
   function handleDeleteViewing(movieId, viewingId) {
@@ -1148,7 +1150,7 @@ export default function App() {
                         <div>
                           <h4 className="font-bold text-sm">{entry.movie.title}</h4>
                           <p className="text-xs text-zinc-400">
-                            {entry.date} · {entry.context} · Visionnement #{entry.watchNumber}
+                            {entry.date || 'Date inconnue'} · {entry.context} · Visionnement #{entry.watchNumber}
                           </p>
                         </div>
                         <RatingBadge value={entry.rating} />
@@ -1443,7 +1445,7 @@ export default function App() {
                             <p className="text-xs">
                               <strong className="text-indigo-300">{item.memberName}</strong> a regardé{' '}
                               <strong className="text-zinc-100">{item.movie.title}</strong>{' '}
-                              <span className="text-zinc-500">({item.date})</span>
+                              <span className="text-zinc-500">({item.date || 'Date inconnue'})</span>
                             </p>
                             {item.notes && <p className="text-xs text-zinc-400 italic">« {item.notes} »</p>}
                           </div>
@@ -1697,13 +1699,25 @@ export default function App() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-zinc-400 mb-1">Date</label>
+                      <label className="block text-xs text-zinc-400 mb-1">
+                        Date <span className="text-[10px] text-zinc-500">(recommandée)</span>
+                      </label>
                       <input
                         type="date"
                         value={newDate}
+                        disabled={newDateUnknown}
                         onChange={(e) => setNewDate(e.target.value)}
-                        className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs"
+                        className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs disabled:opacity-40 disabled:cursor-not-allowed"
                       />
+                      <label className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-zinc-400 hover:text-zinc-300 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={newDateUnknown}
+                          onChange={(e) => setNewDateUnknown(e.target.checked)}
+                          className="accent-red-600 rounded"
+                        />
+                        Je ne sais plus la date
+                      </label>
                     </div>
                     <div>
                       <label className="block text-xs text-zinc-400 mb-1">Contexte</label>
@@ -1782,7 +1796,7 @@ export default function App() {
                           <div className="flex items-center gap-2 text-xs text-zinc-400">
                             <span className="font-bold text-zinc-200">#{arr.length - idx}</span>
                             <Calendar className="w-3.5 h-3.5" />
-                            <span>{v.date}</span>
+                            <span>{v.date || 'Date inconnue'}</span>
                             <span>· {v.context}</span>
                           </div>
                           <div className="flex items-center gap-2">
