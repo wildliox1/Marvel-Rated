@@ -55,6 +55,7 @@ import {
   browserSessionPersistence,
 } from './firebase';
 import { MCU_MOVIES, CONTEXT_OPTIONS as BASE_CONTEXT_OPTIONS, QUICK_TAGS as BASE_QUICK_TAGS } from './data/mcuMovies';
+import marvelLogo from './logo.png';
 
 const CONTEXT_OPTIONS = Array.from(new Set([...BASE_CONTEXT_OPTIONS, 'Autre']));
 const QUICK_TAGS = Array.from(new Set([...BASE_QUICK_TAGS, 'Overrated', 'Underrated']));
@@ -869,9 +870,11 @@ export default function App() {
       <header className="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80">
         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-red-600 to-red-800 flex items-center justify-center shadow-lg shadow-red-900/40">
-              <Film className="w-5 h-5 text-white" />
-            </div>
+            <img
+              src={marvelLogo}
+              alt="Marvel Rated"
+              className="w-10 h-10 rounded-xl object-cover shadow-lg shadow-red-900/40 ring-1 ring-white/10 shrink-0"
+            />
             <div>
               <h1 className="text-lg font-black tracking-tight flex items-center gap-2">
                 MARVEL<span className="text-red-500">RATED</span>
@@ -1617,13 +1620,20 @@ export default function App() {
             className="bg-zinc-950 border border-zinc-800 rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-black">
-                {authMode === 'register'
-                  ? 'Créer un compte'
-                  : authMode === 'reset'
-                  ? 'Mot de passe oublié'
-                  : 'Connexion'}
-              </h3>
+              <div className="flex items-center gap-2.5">
+                <img
+                  src={marvelLogo}
+                  alt="Marvel Rated"
+                  className="w-7 h-7 rounded-lg object-cover ring-1 ring-white/10 shrink-0"
+                />
+                <h3 className="text-lg font-black">
+                  {authMode === 'register'
+                    ? 'Créer un compte'
+                    : authMode === 'reset'
+                    ? 'Mot de passe oublié'
+                    : 'Connexion'}
+                </h3>
+              </div>
               <button onClick={() => setShowAuthModal(false)} className="text-zinc-400 hover:text-zinc-200">
                 <X className="w-5 h-5" />
               </button>
