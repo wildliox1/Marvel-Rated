@@ -38,6 +38,9 @@ import {
   ShieldCheck,
   Smile,
   CheckCircle2,
+  LayoutGrid,
+  List,
+  ArrowLeftRight,
 } from 'lucide-react';
 import {
   doc,
@@ -533,6 +536,39 @@ function translateAuthError(code) {
   }
 }
 
+function getRatingToneClass(value) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return 'bg-zinc-900 text-zinc-500 border-zinc-800';
+  }
+  if (value >= 8.5) return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+  if (value >= 7) return 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+  if (value >= 5) return 'bg-orange-500/20 text-orange-300 border-orange-500/40';
+  return 'bg-red-500/20 text-red-300 border-red-500/40';
+}
+
+function getRatingBarGradient(value) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return 'from-zinc-700 to-zinc-600';
+  }
+  if (value >= 8.5) return 'from-emerald-500 to-teal-400';
+  if (value >= 7) return 'from-amber-500 to-yellow-400';
+  if (value >= 5) return 'from-orange-500 to-amber-500';
+  return 'from-red-600 to-orange-500';
+}
+
+function formatSignedDelta(delta) {
+  if (delta === null || delta === undefined || Number.isNaN(delta)) return '—';
+  const rounded = Math.round(delta * 10) / 10;
+  if (rounded === 0) return '0';
+  return `${rounded > 0 ? '+' : ''}${formatRating(rounded)}`;
+}
+
+function getSpreadBadgeClass(spread) {
+  if (spread <= 1) return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35';
+  if (spread <= 2.5) return 'bg-amber-500/15 text-amber-300 border-amber-500/35';
+  return 'bg-rose-500/15 text-rose-300 border-rose-500/35';
+}
+
 function RatingBadge({ value, size = 'md' }) {
   if (value === null || value === undefined) return null;
   const color =
@@ -718,13 +754,26 @@ export default function App() {
 
   // Ranking filter
   const [rankingScope, setRankingScope] = useState('mcu-movie');
+  const [rankingMode, setRankingMode] = useState('personal'); // 'personal' | 'group'
+  const [rankingGroupMinTwo, setRankingGroupMinTwo] = useState(false);
 
   // Journal filter
   const [journalScope, setJournalScope] = useState('all');
 
   // Stats sub-tab
-  const [statsView, setStatsView] = useState('mcu-movies'); // 'mcu-movies' | 'mcu-full' | 'non-mcu' | 'insights'
+  const [statsView, setStatsView] = useState('mcu-movies'); // 'mcu-movies' | 'mcu-full' | 'non-mcu' | 'insights' | 'group'
   const [nonMcuStatsScope, setNonMcuStatsScope] = useState('all'); // 'all' | 'movies' | 'series'
+
+  // Group comparison / matrix states
+  const [groupCompareScope, setGroupCompareScope] = useState('mcu-movie'); // 'mcu-movie' | 'mcu-series' | 'mcu-full' | 'non-mcu-movie' | 'non-mcu-series' | 'all'
+  const [groupCompareSearch, setGroupCompareSearch] = useState('');
+  const [groupComparePresence, setGroupComparePresence] = useState('any'); // 'any' | 'shared' | 'all-seen' | 'all-titles'
+  const [groupCompareSort, setGroupCompareSort] = useState('group-avg-desc'); // 'group-avg-desc' | 'group-avg-asc' | 'spread-desc' | 'spread-asc' | 'my-delta-desc' | 'views-desc' | 'release'
+  const [groupCompareLayout, setGroupCompareLayout] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'cards' : 'table'
+  );
+  const [duelMemberA, setDuelMemberA] = useState('');
+  const [duelMemberB, setDuelMemberB] = useState('');
 
   // Modals
   const [selectedMovieId, setSelectedMovieId] = useState(null);
@@ -1259,6 +1308,11 @@ export default function App() {
     setEditingGroupError('');
     setGroupError('');
     setGroupSuccess('');
+    setRankingMode('personal');
+    setRankingGroupMinTwo(false);
+    setGroupCompareSearch('');
+    setDuelMemberA('');
+    setDuelMemberB('');
   }
 
   const allMovies = ALL_TITLES;
@@ -1271,6 +1325,27 @@ export default function App() {
     if (!groupData || !Array.isArray(groupData.members)) return groupMembers;
     return groupMembers.filter((m) => groupData.members.includes(m.uid));
   }, [groupMembers, groupData]);
+
+  // Normalized members with instant local sync for the current user & stable column order (Toi, Chef, A-Z)
+  const normalizedGroupMembers = useMemo(() => {
+    return activeGroupMembers
+      .map((member) => {
+        const isMe = member.uid === userId;
+        return {
+          ...member,
+          profileName: (isMe ? profileName : member.profileName) || 'Anonyme',
+          avatar: isMe ? avatar : member.avatar || '',
+          viewingsByMovie: isMe ? viewingsByMovie : member.viewingsByMovie || {},
+          isMe,
+          isLeader: Boolean(groupData && groupData.createdBy === member.uid),
+        };
+      })
+      .sort((a, b) => {
+        if (a.isMe !== b.isMe) return a.isMe ? -1 : 1;
+        if (a.isLeader !== b.isLeader) return a.isLeader ? -1 : 1;
+        return a.profileName.localeCompare(b.profileName, 'fr');
+      });
+  }, [activeGroupMembers, userId, profileName, avatar, viewingsByMovie, groupData]);
 
   const activeGroupMemberCount =
     groupData && Array.isArray(groupData.members)
@@ -1299,15 +1374,29 @@ export default function App() {
     return ALL_TITLES;
   }
 
-  // Group averages per item
+  // Group averages per item (1 vote per member = personal average per movie)
   const groupAveragesByMovie = useMemo(() => {
-    if (activeGroupMembers.length === 0) return {};
+    if (normalizedGroupMembers.length === 0) return {};
     const result = {};
     for (const item of ALL_TITLES) {
       const memberAverages = [];
-      for (const member of activeGroupMembers) {
-        const avg = getMovieAverage(member.viewingsByMovie?.[item.id]);
-        if (avg !== null) memberAverages.push(avg);
+      const byUid = {};
+      for (const member of normalizedGroupMembers) {
+        const list = member.viewingsByMovie?.[item.id] || [];
+        const avg = getMovieAverage(list);
+        if (avg !== null) {
+          memberAverages.push(avg);
+          const ordered = [...list].sort((a, b) => {
+            if (a.date && b.date) return a.date.localeCompare(b.date);
+            return (a.createdAt || 0) - (b.createdAt || 0);
+          });
+          byUid[member.uid] = {
+            avg,
+            views: list.length,
+            lastNote: ordered[ordered.length - 1]?.notes || '',
+            lastDate: ordered[ordered.length - 1]?.date || '',
+          };
+        }
       }
       if (memberAverages.length > 0) {
         const sum = memberAverages.reduce((a, b) => a + b, 0);
@@ -1317,11 +1406,12 @@ export default function App() {
           min: Math.min(...memberAverages),
           max: Math.max(...memberAverages),
           spread: Math.round((Math.max(...memberAverages) - Math.min(...memberAverages)) * 10) / 10,
+          byUid,
         };
       }
     }
     return result;
-  }, [activeGroupMembers]);
+  }, [normalizedGroupMembers]);
 
   // Sub-filter options dynamic per catalogCategory
   const subFilterOptions = useMemo(() => {
@@ -1594,10 +1684,298 @@ export default function App() {
     });
   }, [journalScope, activeViewingsMap]);
 
+  // Group-mode ranking for Classement Top
+  const groupRankedMovies = useMemo(() => {
+    const scopeItems = getItemsByScope(rankingScope);
+    return scopeItems
+      .map((m) => {
+        const g = groupAveragesByMovie[m.id];
+        if (!g) return null;
+        if (rankingGroupMinTwo && g.count < 2) return null;
+        const myRating = userId && g.byUid[userId] ? g.byUid[userId].avg : null;
+        return {
+          ...m,
+          avg: g.avg,
+          count: g.count,
+          min: g.min,
+          max: g.max,
+          spread: g.spread,
+          myRating,
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => {
+        if (b.avg !== a.avg) return b.avg - a.avg;
+        if (b.count !== a.count) return b.count - a.count;
+        return a.spread - b.spread;
+      });
+  }, [rankingScope, groupAveragesByMovie, rankingGroupMinTwo, userId]);
+
+  // Complete Group Comparison & Matrix stats (scoped to groupCompareScope)
+  const groupCompareData = useMemo(() => {
+    const scopeItems = getItemsByScope(groupCompareScope);
+    const totalMembers = normalizedGroupMembers.length;
+
+    const rowsAll = scopeItems.map((item, orderIdx) => {
+      const g = groupAveragesByMovie[item.id] || null;
+      const myEntry = userId && g?.byUid?.[userId] ? g.byUid[userId] : null;
+      const myDelta =
+        myEntry && g && g.count >= 2
+          ? Math.round((myEntry.avg - g.avg) * 10) / 10
+          : null;
+      return {
+        item,
+        orderIdx,
+        g,
+        groupAvg: g ? g.avg : null,
+        ratedCount: g ? g.count : 0,
+        min: g ? g.min : null,
+        max: g ? g.max : null,
+        spread: g ? g.spread : null,
+        myEntry,
+        myDelta,
+      };
+    });
+
+    const ratedRows = rowsAll.filter((r) => r.ratedCount > 0);
+    const sharedRows = rowsAll.filter((r) => r.ratedCount >= 2);
+    const allSeenRows = totalMembers > 0 ? rowsAll.filter((r) => r.ratedCount === totalMembers) : [];
+
+    const groupOverallAvg =
+      ratedRows.length > 0
+        ? Math.round((ratedRows.reduce((a, r) => a + r.groupAvg, 0) / ratedRows.length) * 10) / 10
+        : null;
+
+    // Top 5 & Flop 5 (prefer titles rated by 2+ members when at least 3 exist)
+    const rankingPool = sharedRows.length >= 3 ? sharedRows : ratedRows;
+    const rankingPoolSharedOnly = sharedRows.length >= 3;
+    const sortedByGroupAvg = [...rankingPool].sort((a, b) => {
+      if (b.groupAvg !== a.groupAvg) return b.groupAvg - a.groupAvg;
+      if (b.ratedCount !== a.ratedCount) return b.ratedCount - a.ratedCount;
+      return (a.spread ?? 0) - (b.spread ?? 0);
+    });
+    const top5 = sortedByGroupAvg.slice(0, 5);
+    const topIds = new Set(top5.map((x) => x.item.id));
+    const bottom5 = sortedByGroupAvg
+      .filter((x) => !topIds.has(x.item.id))
+      .reverse()
+      .slice(0, 5);
+
+    const biggestDebate =
+      sharedRows.length > 0
+        ? [...sharedRows].sort((a, b) => b.spread - a.spread || b.ratedCount - a.ratedCount)[0]
+        : null;
+    const mostConsensual =
+      sharedRows.length > 0
+        ? [...sharedRows].sort((a, b) => a.spread - b.spread || b.ratedCount - a.ratedCount)[0]
+        : null;
+
+    // Per-member stats inside the selected scope
+    const memberSummaries = normalizedGroupMembers.map((member) => {
+      const s = computeSetStats(scopeItems, member.viewingsByMovie);
+      const deltas = [];
+      for (const r of sharedRows) {
+        const entry = r.g?.byUid?.[member.uid];
+        if (entry) {
+          deltas.push(entry.avg - r.groupAvg);
+        }
+      }
+      const avgDelta =
+        deltas.length > 0
+          ? Math.round((deltas.reduce((a, b) => a + b, 0) / deltas.length) * 100) / 100
+          : null;
+      return {
+        member,
+        seenCount: s.seenCount,
+        totalCount: scopeItems.length,
+        pct: s.pct,
+        totalViewings: s.totalViewings,
+        itemAvg: s.itemAvg,
+        avgDelta,
+        comparedCount: deltas.length,
+      };
+    });
+
+    const mostGenerous =
+      [...memberSummaries].filter((m) => m.itemAvg !== null).sort((a, b) => b.itemAvg - a.itemAvg)[0] || null;
+    const harshest =
+      [...memberSummaries].filter((m) => m.itemAvg !== null).sort((a, b) => a.itemAvg - b.itemAvg)[0] || null;
+    const mostComplete =
+      [...memberSummaries].sort((a, b) => b.seenCount - a.seenCount || b.totalViewings - a.totalViewings)[0] || null;
+    const topWatcher =
+      [...memberSummaries].sort((a, b) => b.totalViewings - a.totalViewings || b.seenCount - a.seenCount)[0] || null;
+
+    // Filter + sort comparison matrix rows
+    const q = groupCompareSearch.trim().toLowerCase();
+    const filteredRows = rowsAll
+      .filter((r) => {
+        if (groupComparePresence === 'any' && r.ratedCount === 0) return false;
+        if (groupComparePresence === 'shared' && r.ratedCount < 2) return false;
+        if (groupComparePresence === 'all-seen' && (totalMembers === 0 || r.ratedCount < totalMembers)) return false;
+        if (q) {
+          const mTitle = r.item.title.toLowerCase().includes(q);
+          const mSeries = (r.item.seriesTitle || '').toLowerCase().includes(q);
+          const mFr = (r.item.franchise || '').toLowerCase().includes(q);
+          const mYear = String(r.item.year).includes(q);
+          if (!mTitle && !mSeries && !mFr && !mYear) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (groupCompareSort === 'group-avg-desc') {
+          if ((b.groupAvg ?? -1) !== (a.groupAvg ?? -1)) return (b.groupAvg ?? -1) - (a.groupAvg ?? -1);
+          return b.ratedCount - a.ratedCount;
+        }
+        if (groupCompareSort === 'group-avg-asc') {
+          if (a.groupAvg === null && b.groupAvg === null) return a.orderIdx - b.orderIdx;
+          if (a.groupAvg === null) return 1;
+          if (b.groupAvg === null) return -1;
+          if (a.groupAvg !== b.groupAvg) return a.groupAvg - b.groupAvg;
+          return b.ratedCount - a.ratedCount;
+        }
+        if (groupCompareSort === 'spread-desc') {
+          const sa = a.ratedCount >= 2 ? a.spread : -1;
+          const sb = b.ratedCount >= 2 ? b.spread : -1;
+          if (sb !== sa) return sb - sa;
+          return b.ratedCount - a.ratedCount;
+        }
+        if (groupCompareSort === 'spread-asc') {
+          const sa = a.ratedCount >= 2 ? a.spread : 999;
+          const sb = b.ratedCount >= 2 ? b.spread : 999;
+          if (sa !== sb) return sa - sb;
+          return b.ratedCount - a.ratedCount;
+        }
+        if (groupCompareSort === 'my-delta-desc') {
+          const da = a.myDelta !== null ? Math.abs(a.myDelta) : -1;
+          const db = b.myDelta !== null ? Math.abs(b.myDelta) : -1;
+          if (db !== da) return db - da;
+          return (b.groupAvg ?? -1) - (a.groupAvg ?? -1);
+        }
+        if (groupCompareSort === 'views-desc') {
+          if (b.ratedCount !== a.ratedCount) return b.ratedCount - a.ratedCount;
+          return (b.groupAvg ?? -1) - (a.groupAvg ?? -1);
+        }
+        return a.orderIdx - b.orderIdx;
+      });
+
+    // Dynamic footer column averages over currently filtered rows
+    const footerGroupVals = filteredRows.filter((r) => r.groupAvg !== null).map((r) => r.groupAvg);
+    const footerGroupAvg =
+      footerGroupVals.length > 0
+        ? Math.round((footerGroupVals.reduce((a, b) => a + b, 0) / footerGroupVals.length) * 10) / 10
+        : null;
+    const footerByUid = {};
+    for (const member of normalizedGroupMembers) {
+      const vals = filteredRows
+        .map((r) => r.g?.byUid?.[member.uid]?.avg)
+        .filter((v) => v !== undefined && v !== null);
+      footerByUid[member.uid] = {
+        count: vals.length,
+        avg:
+          vals.length > 0
+            ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10
+            : null,
+      };
+    }
+
+    // Head-to-head 1v1 between any two members (within selected scope)
+    let headToHead = null;
+    if (normalizedGroupMembers.length >= 2) {
+      const memberA =
+        normalizedGroupMembers.find((m) => m.uid === duelMemberA) ||
+        normalizedGroupMembers[0];
+      const memberB =
+        normalizedGroupMembers.find((m) => m.uid === duelMemberB && m.uid !== memberA.uid) ||
+        normalizedGroupMembers.find((m) => m.uid !== memberA.uid);
+
+      if (memberA && memberB) {
+        const common = [];
+        for (const r of rowsAll) {
+          const eA = r.g?.byUid?.[memberA.uid];
+          const eB = r.g?.byUid?.[memberB.uid];
+          if (eA && eB) {
+            const diff = Math.round((eA.avg - eB.avg) * 10) / 10;
+            const pairAvg = Math.round(((eA.avg + eB.avg) / 2) * 10) / 10;
+            common.push({
+              item: r.item,
+              ratingA: eA.avg,
+              ratingB: eB.avg,
+              diff,
+              absDiff: Math.abs(diff),
+              pairAvg,
+            });
+          }
+        }
+        const meanDiff =
+          common.length > 0
+            ? Math.round((common.reduce((a, c) => a + c.diff, 0) / common.length) * 10) / 10
+            : null;
+        const meanAbsDiff =
+          common.length > 0
+            ? Math.round((common.reduce((a, c) => a + c.absDiff, 0) / common.length) * 10) / 10
+            : null;
+        const affinityPct =
+          meanAbsDiff !== null ? Math.max(0, Math.round((1 - meanAbsDiff / 5) * 100)) : null;
+
+        const topCommon = [...common]
+          .sort((a, b) => b.pairAvg - a.pairAvg || a.absDiff - b.absDiff)
+          .slice(0, 3);
+        const biggestClashes = [...common]
+          .filter((c) => c.absDiff > 0)
+          .sort((a, b) => b.absDiff - a.absDiff || b.pairAvg - a.pairAvg)
+          .slice(0, 3);
+
+        headToHead = {
+          memberA,
+          memberB,
+          commonCount: common.length,
+          meanDiff,
+          meanAbsDiff,
+          affinityPct,
+          topCommon,
+          biggestClashes,
+        };
+      }
+    }
+
+    return {
+      totalInScope: scopeItems.length,
+      ratedCount: ratedRows.length,
+      sharedCount: sharedRows.length,
+      allSeenCount: allSeenRows.length,
+      groupOverallAvg,
+      rankingPoolSharedOnly,
+      top5,
+      bottom5,
+      biggestDebate,
+      mostConsensual,
+      memberSummaries,
+      mostGenerous,
+      harshest,
+      mostComplete,
+      topWatcher,
+      filteredRows,
+      footerGroupAvg,
+      footerGroupCount: footerGroupVals.length,
+      footerByUid,
+      headToHead,
+    };
+  }, [
+    groupCompareScope,
+    groupCompareSearch,
+    groupComparePresence,
+    groupCompareSort,
+    normalizedGroupMembers,
+    groupAveragesByMovie,
+    userId,
+    duelMemberA,
+    duelMemberB,
+  ]);
+
   // Group feed
   const groupFeed = useMemo(() => {
     const entries = [];
-    for (const member of activeGroupMembers) {
+    for (const member of normalizedGroupMembers) {
       const map = member.viewingsByMovie || {};
       for (const [movieId, list] of Object.entries(map)) {
         const movie = ALL_TITLES.find((m) => m.id === movieId);
@@ -1614,7 +1992,7 @@ export default function App() {
       }
     }
     return entries.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 40);
-  }, [activeGroupMembers]);
+  }, [normalizedGroupMembers]);
 
   // Comprehensive Statistics
   const stats = useMemo(() => {
@@ -1771,7 +2149,7 @@ export default function App() {
 
     // Critical Spirit / Group Comparisons
     let groupInsights = null;
-    if (activeGroupMembers.length > 1) {
+    if (normalizedGroupMembers.length > 1) {
       const targetUid = activeFriend ? activeFriend.uid : userId;
       const deltas = [];
       for (const item of global.seenItems) {
@@ -1795,7 +2173,7 @@ export default function App() {
         .sort((a, b) => b.spread - a.spread)
         .slice(0, 4);
 
-      const leaderboard = activeGroupMembers.map((member) => {
+      const leaderboard = normalizedGroupMembers.map((member) => {
         const s = computeSetStats(ALL_TITLES, member.viewingsByMovie || {});
         const mcuSeen = computeSetStats(MCU_MOVIES, member.viewingsByMovie || {}).seenCount;
         return {
@@ -1846,7 +2224,7 @@ export default function App() {
       byDecade,
       groupInsights,
     };
-  }, [activeViewingsMap, activeGroupMembers, groupAveragesByMovie, activeFriend, userId]);
+  }, [activeViewingsMap, normalizedGroupMembers, groupAveragesByMovie, activeFriend, userId]);
 
   const selectedMovie = ALL_TITLES.find((m) => m.id === selectedMovieId) || null;
 
@@ -2645,116 +3023,207 @@ export default function App() {
         )}
 
         {/* TAB 2: CLASSEMENT TOP */}
-        {activeTab === 'classement' && (
-          <div className="space-y-5">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-              {[
-                { id: 'mcu-movie', label: 'Films MCU' },
-                { id: 'mcu-series', label: 'Séries MCU' },
-                { id: 'mcu-full', label: 'MCU complète' },
-                { id: 'non-mcu-movie', label: 'Films Hors-MCU' },
-                { id: 'non-mcu-series', label: 'Séries Hors-MCU' },
-                { id: 'all', label: 'Tout confondu' },
-              ].map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => setRankingScope(s.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
-                    rankingScope === s.id
-                      ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
-                      : 'bg-zinc-900/70 text-zinc-300 border-zinc-800 hover:bg-zinc-800'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
+        {activeTab === 'classement' && (() => {
+          const isGroupRank = rankingMode === 'group' && normalizedGroupMembers.length > 1;
+          const displayRankList = isGroupRank ? groupRankedMovies : rankedMovies;
+          return (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                  {[
+                    { id: 'mcu-movie', label: 'Films MCU' },
+                    { id: 'mcu-series', label: 'Séries MCU' },
+                    { id: 'mcu-full', label: 'MCU complète' },
+                    { id: 'non-mcu-movie', label: 'Films Hors-MCU' },
+                    { id: 'non-mcu-series', label: 'Séries Hors-MCU' },
+                    { id: 'all', label: 'Tout confondu' },
+                  ].map((s) => (
+                    <button
+                      key={s.id}
+                      onClick={() => setRankingScope(s.id)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                        rankingScope === s.id
+                          ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
+                          : 'bg-zinc-900/70 text-zinc-300 border-zinc-800 hover:bg-zinc-800'
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
 
-            {rankedMovies.length === 0 ? (
-              <div className="text-center py-16 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
-                <Trophy className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
-                <p className="text-zinc-300 font-semibold">Aucun titre noté dans cette catégorie</p>
-                <p className="text-xs text-zinc-500 mt-1">
-                  Clique sur un titre dans le catalogue pour enregistrer ton premier visionnement.
-                </p>
+                {normalizedGroupMembers.length > 1 && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="inline-flex items-center p-1 rounded-xl bg-zinc-900 border border-zinc-800">
+                      <button
+                        type="button"
+                        onClick={() => setRankingMode('personal')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                          !isGroupRank ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        {activeFriend ? activeFriend.profileName : 'Mes notes'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRankingMode('group')}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                          isGroupRank ? 'bg-indigo-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                        Groupe
+                      </button>
+                    </div>
+                    {isGroupRank && (
+                      <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer select-none bg-zinc-900/70 border border-zinc-800 px-2.5 py-1.5 rounded-lg">
+                        <input
+                          type="checkbox"
+                          checked={rankingGroupMinTwo}
+                          onChange={(e) => setRankingGroupMinTwo(e.target.checked)}
+                          className="accent-indigo-500 rounded"
+                        />
+                        2+ avis
+                      </label>
+                    )}
+                  </div>
+                )}
               </div>
-            ) : (
-              <>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {rankedMovies.slice(0, 3).map((movie, idx) => {
-                    const poster = getPosterForMovie(movie);
-                    const medalColors = [
-                      'from-amber-500/20 to-zinc-900 border-amber-500/50',
-                      'from-zinc-400/20 to-zinc-900 border-zinc-400/40',
-                      'from-orange-700/20 to-zinc-900 border-orange-600/40',
-                    ];
-                    return (
-                      <div
-                        key={movie.id}
-                        onClick={() => setSelectedMovieId(movie.id)}
-                        className={`cursor-pointer rounded-2xl p-4 bg-gradient-to-br ${medalColors[idx]} border flex items-center gap-4 hover:scale-[1.01] transition`}
-                      >
-                        <div className="text-3xl font-black text-white/80 w-10 text-center">
-                          #{idx + 1}
-                        </div>
-                        <div className="w-14 h-20 rounded-lg overflow-hidden bg-zinc-800 shrink-0">
-                          {poster && (
-                            <img src={poster} alt={movie.title} className="w-full h-full object-cover" />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-bold text-sm truncate">{movie.title}</h3>
-                          <p className="text-xs text-zinc-400 mb-2">
-                            {movie.year} · {movie.viewings.length} visionnement
-                            {movie.viewings.length > 1 ? 's' : ''}
-                          </p>
-                          <RatingBadge value={movie.avg} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
 
-                <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl divide-y divide-zinc-800/80 overflow-hidden">
-                  {rankedMovies.map((movie, idx) => {
-                    const poster = getPosterForMovie(movie);
-                    const groupAvg = groupAveragesByMovie[movie.id];
-                    return (
-                      <div
-                        key={movie.id}
-                        onClick={() => setSelectedMovieId(movie.id)}
-                        className="flex items-center gap-4 p-3 hover:bg-zinc-800/50 cursor-pointer transition"
-                      >
-                        <span className="w-8 text-center font-black text-sm text-zinc-400">
-                          #{idx + 1}
-                        </span>
-                        <div className="w-10 h-14 rounded overflow-hidden bg-zinc-800 shrink-0">
-                          {poster && (
-                            <img src={poster} alt={movie.title} className="w-full h-full object-cover" />
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <h4 className="text-sm font-bold truncate">{movie.title}</h4>
-                          <p className="text-xs text-zinc-400">
-                            {movie.year} · {getItemShortCategory(movie)} · {movie.viewings.length}x vu
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          {groupAvg && activeGroupMembers.length > 1 && (
-                            <span className="hidden sm:inline-flex items-center gap-1 text-xs text-indigo-300 bg-indigo-950/60 px-2 py-1 rounded-full border border-indigo-800/50">
-                              <Users className="w-3 h-3" /> {formatRating(groupAvg.avg)}/10
-                            </span>
-                          )}
-                          <RatingBadge value={movie.avg} />
-                        </div>
-                      </div>
-                    );
-                  })}
+              {isGroupRank && (
+                <div className="flex items-center justify-between flex-wrap gap-2 text-xs text-indigo-200 bg-indigo-950/35 border border-indigo-800/50 rounded-xl px-3.5 py-2">
+                  <span>
+                    Classement moyen du groupe <strong>{groupData?.name || groupCode}</strong> ({normalizedGroupMembers.length} membres)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGroupCompareScope(rankingScope);
+                      setStatsView('group');
+                      setActiveTab('stats');
+                    }}
+                    className="text-indigo-300 hover:text-white font-semibold underline"
+                  >
+                    Voir le tableau détaillé par membre →
+                  </button>
                 </div>
-              </>
-            )}
-          </div>
-        )}
+              )}
+
+              {displayRankList.length === 0 ? (
+                <div className="text-center py-16 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
+                  <Trophy className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
+                  <p className="text-zinc-300 font-semibold">
+                    {isGroupRank && rankingGroupMinTwo
+                      ? 'Aucun titre noté par au moins 2 membres dans cette catégorie'
+                      : 'Aucun titre noté dans cette catégorie'}
+                  </p>
+                  <p className="text-xs text-zinc-500 mt-1">
+                    {isGroupRank && rankingGroupMinTwo
+                      ? 'Décoche « 2+ avis » ou change de catégorie pour voir le reste du classement.'
+                      : 'Clique sur un titre dans le catalogue pour enregistrer ton premier visionnement.'}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {displayRankList.slice(0, 3).map((movie, idx) => {
+                      const poster = getPosterForMovie(movie);
+                      const medalColors = [
+                        'from-amber-500/20 to-zinc-900 border-amber-500/50',
+                        'from-zinc-400/20 to-zinc-900 border-zinc-400/40',
+                        'from-orange-700/20 to-zinc-900 border-orange-600/40',
+                      ];
+                      return (
+                        <div
+                          key={movie.id}
+                          onClick={() => setSelectedMovieId(movie.id)}
+                          className={`cursor-pointer rounded-2xl p-4 bg-gradient-to-br ${medalColors[idx]} border flex items-center gap-4 hover:scale-[1.01] transition`}
+                        >
+                          <div className="text-3xl font-black text-white/80 w-10 text-center">
+                            #{idx + 1}
+                          </div>
+                          <div className="w-14 h-20 rounded-lg overflow-hidden bg-zinc-800 shrink-0">
+                            {poster && (
+                              <img src={poster} alt={movie.title} className="w-full h-full object-cover" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="font-bold text-sm truncate">{movie.title}</h3>
+                            <p className="text-xs text-zinc-400 mb-2">
+                              {isGroupRank
+                                ? `${movie.year} · ${movie.count}/${normalizedGroupMembers.length} membres${movie.count >= 2 ? ` · écart ±${formatRating(movie.spread)}` : ''}`
+                                : `${movie.year} · ${movie.viewings.length} visionnement${movie.viewings.length > 1 ? 's' : ''}`}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <RatingBadge value={movie.avg} />
+                              {isGroupRank && movie.myRating !== null && (
+                                <span className="text-[10px] text-zinc-300 bg-zinc-950/70 border border-zinc-700/60 px-2 py-0.5 rounded-full">
+                                  Toi {formatRating(movie.myRating)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl divide-y divide-zinc-800/80 overflow-hidden">
+                    {displayRankList.map((movie, idx) => {
+                      const poster = getPosterForMovie(movie);
+                      const groupAvg = groupAveragesByMovie[movie.id];
+                      return (
+                        <div
+                          key={movie.id}
+                          onClick={() => setSelectedMovieId(movie.id)}
+                          className="flex items-center gap-4 p-3 hover:bg-zinc-800/50 cursor-pointer transition"
+                        >
+                          <span className="w-8 text-center font-black text-sm text-zinc-400">
+                            #{idx + 1}
+                          </span>
+                          <div className="w-10 h-14 rounded overflow-hidden bg-zinc-800 shrink-0">
+                            {poster && (
+                              <img src={poster} alt={movie.title} className="w-full h-full object-cover" />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h4 className="text-sm font-bold truncate">{movie.title}</h4>
+                            <p className="text-xs text-zinc-400">
+                              {isGroupRank
+                                ? `${movie.year} · ${getItemShortCategory(movie)} · ${movie.count}/${normalizedGroupMembers.length} membres${movie.count >= 2 ? ` · min ${formatRating(movie.min)} / max ${formatRating(movie.max)}` : ''}`
+                                : `${movie.year} · ${getItemShortCategory(movie)} · ${movie.viewings.length}x vu`}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                            {isGroupRank ? (
+                              <>
+                                {movie.myRating !== null && (
+                                  <span className="hidden sm:inline-flex items-center gap-1 text-xs text-zinc-300 bg-zinc-950/70 px-2 py-1 rounded-full border border-zinc-700/60">
+                                    Toi {formatRating(movie.myRating)}
+                                  </span>
+                                )}
+                                <RatingBadge value={movie.avg} />
+                              </>
+                            ) : (
+                              <>
+                                {groupAvg && normalizedGroupMembers.length > 1 && (
+                                  <span className="hidden sm:inline-flex items-center gap-1 text-xs text-indigo-300 bg-indigo-950/60 px-2 py-1 rounded-full border border-indigo-800/50">
+                                    <Users className="w-3 h-3" /> {formatRating(groupAvg.avg)}/10
+                                  </span>
+                                )}
+                                <RatingBadge value={movie.avg} />
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })()}
 
         {/* TAB 3: JOURNAL */}
         {activeTab === 'journal' && (
@@ -2849,6 +3318,7 @@ export default function App() {
                 { id: 'mcu-full', label: 'MCU complète', icon: Layers },
                 { id: 'non-mcu', label: 'Hors-MCU', icon: Tv },
                 { id: 'insights', label: 'Insights & Fun', icon: Sparkles },
+                { id: 'group', label: 'Groupe', icon: Users, badge: normalizedGroupMembers.length > 0 ? normalizedGroupMembers.length : null },
               ].map((st) => {
                 const Icon = st.icon;
                 const active = statsView === st.id;
@@ -2864,6 +3334,13 @@ export default function App() {
                   >
                     <Icon className="w-3.5 h-3.5" />
                     {st.label}
+                    {st.badge !== null && st.badge !== undefined && (
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                        active ? 'bg-red-500/25 text-red-200' : 'bg-zinc-800 text-zinc-400'
+                      }`}>
+                        {st.badge}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -3422,11 +3899,20 @@ export default function App() {
                       <h3 className="font-bold text-sm flex items-center gap-2 text-indigo-200">
                         <Scale className="w-4 h-4 text-indigo-400" /> Duel — {groupData?.name || 'Groupe'} ({activeGroupMemberCount} membre{activeGroupMemberCount > 1 ? 's' : ''})
                       </h3>
-                      {stats.groupInsights.comparedCount > 0 && (
-                        <span className="text-[11px] text-zinc-400">
-                          Basé sur {stats.groupInsights.comparedCount} titres vus en commun
-                        </span>
-                      )}
+                      <div className="flex items-center gap-3 flex-wrap">
+                        {stats.groupInsights.comparedCount > 0 && (
+                          <span className="text-[11px] text-zinc-400">
+                            Basé sur {stats.groupInsights.comparedCount} titres vus en commun
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setStatsView('group')}
+                          className="text-[11px] font-bold text-indigo-300 hover:text-white bg-indigo-600/20 hover:bg-indigo-600/40 border border-indigo-500/35 px-2.5 py-1 rounded-lg transition"
+                        >
+                          Tableau complet par film →
+                        </button>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -3487,6 +3973,866 @@ export default function App() {
                       </div>
                     )}
                   </div>
+                )}
+              </div>
+            )}
+
+            {/* SUB-VIEW 5: GROUPE & COMPARAISON FILM PAR FILM */}
+            {statsView === 'group' && (
+              <div className="space-y-6">
+                {!authUser ? (
+                  <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-8 text-center max-w-md mx-auto space-y-4">
+                    <div className="w-12 h-12 rounded-2xl bg-indigo-600/15 border border-indigo-500/30 flex items-center justify-center mx-auto">
+                      <Users className="w-6 h-6 text-indigo-400" />
+                    </div>
+                    <div className="space-y-1">
+                      <h3 className="text-base font-bold">Connecte-toi pour comparer avec ton groupe</h3>
+                      <p className="text-xs text-zinc-400">
+                        Connecte-toi et rejoins un groupe d'amis pour voir les notes de chaque film membre par membre, la moyenne par film et vos duels.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode('login');
+                        setAuthError('');
+                        setAuthSuccess('');
+                        setShowAuthModal(true);
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition"
+                    >
+                      Se connecter
+                    </button>
+                  </div>
+                ) : !groupCode ? (
+                  <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-8 text-center max-w-md mx-auto space-y-4">
+                    <div className="w-12 h-12 rounded-2xl bg-indigo-600/15 border border-indigo-500/30 flex items-center justify-center mx-auto">
+                      <Users className="w-6 h-6 text-indigo-400" />
+                    </div>
+                    <div className="space-y-1">
+                      <h3 className="text-base font-bold">Aucun groupe sélectionné</h3>
+                      <p className="text-xs text-zinc-400">
+                        Crée ou rejoins un groupe dans l'onglet Amis & Groupe pour débloquer le comparatif film par film.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('amis')}
+                      className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition"
+                    >
+                      Aller dans Amis & Groupe
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {/* Active Group Header & Multi-Group Switcher */}
+                    <div className="bg-zinc-900/70 border border-indigo-900/50 rounded-2xl p-4 sm:p-5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Users className="w-4 h-4 text-indigo-400 shrink-0" />
+                            <h2 className="text-base sm:text-lg font-black truncate">
+                              {groupData?.name || `Groupe ${groupCode}`}
+                            </h2>
+                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/35">
+                              {activeGroupMemberCount} membre{activeGroupMemberCount > 1 ? 's' : ''}
+                            </span>
+                          </div>
+                          <p className="text-xs text-zinc-400">
+                            Compare les notes de chaque film et découvre la moyenne du groupe en un coup d'œil.
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(groupCode);
+                              setCopiedCodeFor(groupCode);
+                              setTimeout(() => setCopiedCodeFor(null), 2000);
+                            }}
+                            title="Copier le code d'invitation"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-mono font-bold text-red-400 transition"
+                          >
+                            {groupCode}
+                            {copiedCodeFor === groupCode ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5 text-zinc-400" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('amis')}
+                            className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition"
+                          >
+                            Gérer
+                          </button>
+                        </div>
+                      </div>
+
+                      {groupCodes.length > 1 && (
+                        <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-zinc-800/80">
+                          <span className="text-[11px] text-zinc-500 font-semibold mr-1 shrink-0">Groupe :</span>
+                          {groupCodes.map((code) => {
+                            const g = groupsByCode[code];
+                            const active = code === groupCode;
+                            return (
+                              <button
+                                key={code}
+                                type="button"
+                                onClick={() => {
+                                  setGroupCode(code);
+                                  setViewingFriendId(null);
+                                  setDuelMemberA('');
+                                  setDuelMemberB('');
+                                }}
+                                className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                                  active
+                                    ? 'bg-indigo-600 text-white border-indigo-500'
+                                    : 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-600'
+                                }`}
+                              >
+                                {g?.name || code}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {normalizedGroupMembers.length === 1 && (
+                      <div className="bg-amber-950/35 border border-amber-700/50 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200">
+                        <span>
+                          Tu es encore seul dans ce groupe — partage le code <strong className="font-mono text-amber-300">{groupCode}</strong> à tes amis pour comparer vos notes ici !
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(groupCode);
+                            setCopiedCodeFor(groupCode);
+                            setTimeout(() => setCopiedCodeFor(null), 2000);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold transition shrink-0"
+                        >
+                          {copiedCodeFor === groupCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedCodeFor === groupCode ? 'Copié !' : 'Copier le code'}
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Scope Selector (drives KPIs, Members overview, Top/Flop, Matrix & 1v1!) */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                      {[
+                        { id: 'mcu-movie', label: 'Films MCU', count: MCU_MOVIES.length },
+                        { id: 'mcu-series', label: 'Séries MCU', count: MCU_SERIES_SEASONS.length },
+                        { id: 'mcu-full', label: 'MCU complète', count: MCU_ALL_ITEMS.length },
+                        { id: 'non-mcu-movie', label: 'Films Hors-MCU', count: NON_MCU_MOVIES.length },
+                        { id: 'non-mcu-series', label: 'Séries Hors-MCU', count: NON_MCU_SERIES_SEASONS.length },
+                        { id: 'all', label: 'Tout', count: ALL_TITLES.length },
+                      ].map((sc) => {
+                        const active = groupCompareScope === sc.id;
+                        return (
+                          <button
+                            key={sc.id}
+                            type="button"
+                            onClick={() => setGroupCompareScope(sc.id)}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                              active
+                                ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
+                                : 'bg-zinc-900/70 text-zinc-300 border-zinc-800 hover:border-zinc-700 hover:bg-zinc-800'
+                            }`}
+                          >
+                            {sc.label}
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${active ? 'bg-zinc-950/15 text-zinc-900' : 'bg-zinc-800 text-zinc-400'}`}>
+                              {sc.count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* KPI Cards */}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                      <StatKpiCard
+                        label="Titres notés (groupe)"
+                        value={groupCompareData.ratedCount}
+                        sub={`/ ${groupCompareData.totalInScope}`}
+                      />
+                      <StatKpiCard
+                        label="Moyenne du groupe"
+                        value={groupCompareData.groupOverallAvg !== null ? `${formatRating(groupCompareData.groupOverallAvg)}/10` : '—'}
+                        accent="text-amber-400"
+                      />
+                      <StatKpiCard
+                        label="Vus en commun (2+)"
+                        value={groupCompareData.sharedCount}
+                        sub={normalizedGroupMembers.length > 1 ? `(${groupCompareData.allSeenCount} par tous)` : ''}
+                        accent="text-indigo-400"
+                      />
+                      <div
+                        onClick={() => groupCompareData.biggestDebate && setSelectedMovieId(groupCompareData.biggestDebate.item.id)}
+                        className={`bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 ${
+                          groupCompareData.biggestDebate ? 'cursor-pointer hover:border-rose-500/60 transition' : ''
+                        }`}
+                      >
+                        <p className="text-xs text-zinc-400">Plus gros écart</p>
+                        {groupCompareData.biggestDebate ? (
+                          <>
+                            <p className="text-2xl font-black mt-1 text-rose-400">
+                              ±{formatRating(groupCompareData.biggestDebate.spread)} <span className="text-xs text-zinc-500 font-bold">pts</span>
+                            </p>
+                            <p className="text-[11px] text-zinc-300 truncate mt-0.5">
+                              {groupCompareData.biggestDebate.item.title}
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-2xl font-black mt-1 text-zinc-500">—</p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Member Overview Cards */}
+                    <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <h3 className="font-bold text-sm flex items-center gap-2">
+                          <Users className="w-4 h-4 text-indigo-400" />
+                          Profil comparé des membres
+                        </h3>
+                        <span className="text-[11px] text-zinc-500">
+                          Écart calculé sur les titres vus en commun (2+ membres)
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {groupCompareData.memberSummaries.map((ms) => {
+                          const badges = [];
+                          if (normalizedGroupMembers.length > 1) {
+                            if (groupCompareData.mostGenerous?.member.uid === ms.member.uid && ms.itemAvg !== null) {
+                              badges.push({ text: 'Plus généreux', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' });
+                            }
+                            if (groupCompareData.harshest?.member.uid === ms.member.uid && ms.itemAvg !== null && groupCompareData.harshest.member.uid !== groupCompareData.mostGenerous?.member.uid) {
+                              badges.push({ text: 'Plus sévère', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/35' });
+                            }
+                            if (groupCompareData.mostComplete?.member.uid === ms.member.uid && ms.seenCount > 0) {
+                              badges.push({ text: 'Leader vues', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/35' });
+                            }
+                          }
+                          return (
+                            <div
+                              key={ms.member.uid}
+                              className={`rounded-xl p-3.5 border space-y-2.5 ${
+                                ms.member.isMe
+                                  ? 'bg-red-950/15 border-red-500/40'
+                                  : 'bg-zinc-950/70 border-zinc-800'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <UserAvatar avatar={ms.member.avatar} name={ms.member.profileName} size="md" />
+                                  <div className="min-w-0">
+                                    <p className="text-sm font-black truncate flex items-center gap-1.5">
+                                      <span className="truncate">{ms.member.profileName}</span>
+                                      {ms.member.isLeader && <Crown className="w-3 h-3 text-amber-400 shrink-0" />}
+                                      {ms.member.isMe && <span className="text-[10px] text-red-400 font-bold shrink-0">(Toi)</span>}
+                                    </p>
+                                    <p className="text-[11px] text-zinc-400">
+                                      {ms.totalViewings} visionnement{ms.totalViewings > 1 ? 's' : ''}
+                                    </p>
+                                  </div>
+                                </div>
+                                <RatingBadge value={ms.itemAvg} size="sm" />
+                              </div>
+
+                              {badges.length > 0 && (
+                                <div className="flex flex-wrap gap-1">
+                                  {badges.map((b) => (
+                                    <span key={b.text} className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${b.cls}`}>
+                                      {b.text}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+
+                              <ProgressBarRow
+                                label={`${ms.seenCount}/${ms.totalCount} vus`}
+                                valueText={`${ms.pct}%`}
+                                pct={ms.pct}
+                                gradient={ms.member.isMe ? 'from-red-600 to-amber-500' : 'from-indigo-500 to-sky-400'}
+                              />
+
+                              <div className="flex items-center justify-between text-[11px] pt-0.5">
+                                <span className="text-zinc-400">
+                                  {ms.avgDelta !== null ? (
+                                    <>
+                                      vs groupe :{' '}
+                                      <strong className={ms.avgDelta > 0 ? 'text-emerald-400' : ms.avgDelta < 0 ? 'text-rose-400' : 'text-zinc-200'}>
+                                        {formatSignedDelta(ms.avgDelta)} pt
+                                      </strong>
+                                    </>
+                                  ) : (
+                                    'Pas encore de titre commun'
+                                  )}
+                                </span>
+                                {!ms.member.isMe && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setViewingFriendId(ms.member.uid);
+                                      setActiveTab('catalogue');
+                                    }}
+                                    className="text-indigo-300 hover:text-white font-semibold underline"
+                                  >
+                                    Profil
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Top 5 & Flop 5 du groupe */}
+                    {groupCompareData.top5.length > 0 && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="font-bold text-sm text-emerald-400 flex items-center gap-2">
+                              <Trophy className="w-4 h-4" /> Top {groupCompareData.top5.length} du groupe
+                            </h3>
+                            <span className="text-[10px] text-zinc-500">
+                              {groupCompareData.rankingPoolSharedOnly ? '2+ avis' : 'Tous avis'}
+                            </span>
+                          </div>
+                          {groupCompareData.top5.map((row, idx) => (
+                            <div
+                              key={row.item.id}
+                              onClick={() => setSelectedMovieId(row.item.id)}
+                              className="flex items-center justify-between gap-2 text-xs bg-zinc-950/70 border border-zinc-800/80 rounded-lg p-2.5 cursor-pointer hover:border-emerald-700/60"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="font-black text-zinc-500 w-5">#{idx + 1}</span>
+                                <span className="font-semibold truncate">{row.item.title}</span>
+                                <span className="text-[10px] text-zinc-500 shrink-0">({row.ratedCount}/{normalizedGroupMembers.length})</span>
+                              </div>
+                              <RatingBadge value={row.groupAvg} size="sm" />
+                            </div>
+                          ))}
+                        </div>
+
+                        {groupCompareData.bottom5.length > 0 && (
+                          <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <h3 className="font-bold text-sm text-red-400">
+                                Flop {groupCompareData.bottom5.length} du groupe
+                              </h3>
+                              <span className="text-[10px] text-zinc-500">
+                                {groupCompareData.rankingPoolSharedOnly ? '2+ avis' : 'Tous avis'}
+                              </span>
+                            </div>
+                            {groupCompareData.bottom5.map((row) => (
+                              <div
+                                key={row.item.id}
+                                onClick={() => setSelectedMovieId(row.item.id)}
+                                className="flex items-center justify-between gap-2 text-xs bg-zinc-950/70 border border-zinc-800/80 rounded-lg p-2.5 cursor-pointer hover:border-red-700/60"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="font-semibold truncate">{row.item.title}</span>
+                                  <span className="text-[10px] text-zinc-500 shrink-0">({row.ratedCount}/{normalizedGroupMembers.length})</span>
+                                </div>
+                                <RatingBadge value={row.groupAvg} size="sm" />
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* CORE FEATURE: COMPARISON MATRIX FILM BY FILM */}
+                    <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h3 className="font-bold text-sm sm:text-base flex items-center gap-2">
+                            <Scale className="w-4 h-4 text-red-500" />
+                            Notes par film & moyenne du groupe
+                          </h3>
+                          <p className="text-[11px] text-zinc-400 mt-0.5">
+                            Clique sur un titre pour ouvrir sa fiche et voir les commentaires de chaque membre.
+                          </p>
+                        </div>
+
+                        <div className="inline-flex items-center p-1 rounded-lg bg-zinc-950 border border-zinc-800">
+                          <button
+                            type="button"
+                            onClick={() => setGroupCompareLayout('table')}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition ${
+                              groupCompareLayout === 'table'
+                                ? 'bg-zinc-800 text-zinc-100'
+                                : 'text-zinc-400 hover:text-zinc-200'
+                            }`}
+                          >
+                            <List className="w-3.5 h-3.5" /> Tableau
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setGroupCompareLayout('cards')}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition ${
+                              groupCompareLayout === 'cards'
+                                ? 'bg-zinc-800 text-zinc-100'
+                                : 'text-zinc-400 hover:text-zinc-200'
+                            }`}
+                          >
+                            <LayoutGrid className="w-3.5 h-3.5" /> Cartes
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Matrix Filters Toolbar */}
+                      <div className="flex flex-wrap items-center gap-2.5 bg-zinc-950/60 border border-zinc-800/80 p-3 rounded-xl">
+                        <div className="relative flex-1 min-w-[180px]">
+                          <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={groupCompareSearch}
+                            onChange={(e) => setGroupCompareSearch(e.target.value)}
+                            placeholder="Filtrer un titre, une franchise ou une année..."
+                            className="w-full pl-9 pr-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs focus:outline-none focus:border-indigo-500"
+                          />
+                        </div>
+
+                        <select
+                          value={groupComparePresence}
+                          onChange={(e) => setGroupComparePresence(e.target.value)}
+                          className="px-2.5 py-1.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs font-medium focus:outline-none focus:border-indigo-500"
+                        >
+                          <option value="any">Notés (≥ 1 membre)</option>
+                          <option value="shared">En commun (2+ membres)</option>
+                          <option value="all-seen">Vus par tout le groupe</option>
+                          <option value="all-titles">Tout le catalogue</option>
+                        </select>
+
+                        <select
+                          value={groupCompareSort}
+                          onChange={(e) => setGroupCompareSort(e.target.value)}
+                          className="px-2.5 py-1.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs font-medium focus:outline-none focus:border-indigo-500"
+                        >
+                          <option value="group-avg-desc">Moy. groupe (haut → bas)</option>
+                          <option value="group-avg-asc">Moy. groupe (bas → haut)</option>
+                          <option value="spread-desc">Plus gros écarts (débats)</option>
+                          <option value="spread-asc">Plus consensuels</option>
+                          <option value="my-delta-desc">Mon écart vs groupe</option>
+                          <option value="views-desc">Plus d'avis</option>
+                          <option value="release">Ordre du catalogue</option>
+                        </select>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
+                        <span>
+                          {groupCompareData.filteredRows.length} titre{groupCompareData.filteredRows.length > 1 ? 's' : ''} affiché{groupCompareData.filteredRows.length > 1 ? 's' : ''}
+                          {groupCompareData.mostConsensual && groupCompareData.sharedCount > 0 && (
+                            <>
+                              {' '}· Plus consensuel :{' '}
+                              <button
+                                type="button"
+                                onClick={() => setSelectedMovieId(groupCompareData.mostConsensual.item.id)}
+                                className="text-emerald-400 hover:underline font-semibold"
+                              >
+                                {groupCompareData.mostConsensual.item.title} (±{formatRating(groupCompareData.mostConsensual.spread)})
+                              </button>
+                            </>
+                          )}
+                        </span>
+                        <span>1 vote par membre (moy. perso si revu)</span>
+                      </div>
+
+                      {groupCompareData.filteredRows.length === 0 ? (
+                        <div className="text-center py-12 bg-zinc-950/50 border border-zinc-800 rounded-xl">
+                          <Search className="w-7 h-7 text-zinc-600 mx-auto mb-2" />
+                          <p className="text-xs font-semibold text-zinc-300">
+                            Aucun titre ne correspond à ces filtres.
+                          </p>
+                          <p className="text-[11px] text-zinc-500 mt-1">
+                            Essaie « Notés (≥ 1 membre) » ou « Tout le catalogue » pour élargir.
+                          </p>
+                        </div>
+                      ) : groupCompareLayout === 'table' ? (
+                        <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/70">
+                          <table className="w-full text-left border-collapse">
+                            <thead>
+                              <tr className="border-b border-zinc-800 bg-zinc-900/90 text-[11px]">
+                                <th className="sticky left-0 z-20 bg-zinc-900 py-3 px-3 font-bold text-zinc-300 min-w-[200px] border-r border-zinc-800">
+                                  Titre
+                                </th>
+                                <th className="py-3 px-2.5 text-center font-bold text-indigo-300 whitespace-nowrap min-w-[88px]">
+                                  Moy. groupe
+                                </th>
+                                <th className="py-3 px-2 text-center font-bold text-zinc-400 whitespace-nowrap min-w-[68px] border-r border-zinc-800/80">
+                                  Écart
+                                </th>
+                                {normalizedGroupMembers.map((member) => (
+                                  <th key={member.uid} className="py-2.5 px-2.5 text-center min-w-[92px]">
+                                    <div className="flex flex-col items-center gap-1">
+                                      <UserAvatar avatar={member.avatar} name={member.profileName} size="sm" />
+                                      <span className={`text-[11px] font-bold max-w-[88px] truncate ${member.isMe ? 'text-red-400' : 'text-zinc-200'}`}>
+                                        {member.isMe ? 'Toi' : member.profileName}
+                                      </span>
+                                    </div>
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-zinc-800/70 text-xs">
+                              {groupCompareData.filteredRows.map((row) => {
+                                const poster = getPosterForMovie(row.item);
+                                return (
+                                  <tr
+                                    key={row.item.id}
+                                    onClick={() => setSelectedMovieId(row.item.id)}
+                                    className="hover:bg-zinc-900/70 cursor-pointer transition group"
+                                  >
+                                    <td className="sticky left-0 z-10 bg-zinc-950 group-hover:bg-zinc-900 py-2.5 px-3 border-r border-zinc-800 transition">
+                                      <div className="flex items-center gap-2.5 min-w-0">
+                                        <div className={`w-7 h-10 rounded overflow-hidden bg-gradient-to-br ${row.item.gradient} shrink-0`}>
+                                          {poster && (
+                                            <img src={poster} alt={row.item.title} loading="lazy" className="w-full h-full object-cover" />
+                                          )}
+                                        </div>
+                                        <div className="min-w-0">
+                                          <p className="font-bold text-zinc-100 truncate max-w-[175px]">{row.item.title}</p>
+                                          <p className="text-[10px] text-zinc-500 truncate">
+                                            {row.item.year} · {getItemBadgeLabel(row.item)}
+                                          </p>
+                                        </div>
+                                      </div>
+                                    </td>
+
+                                    <td className="py-2.5 px-2.5 text-center">
+                                      {row.groupAvg !== null ? (
+                                        <div className="inline-flex flex-col items-center gap-0.5">
+                                          <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full border font-black text-xs ${getRatingToneClass(row.groupAvg)}`}>
+                                            <Star className="w-2.5 h-2.5 fill-current" />
+                                            {formatRating(row.groupAvg)}
+                                          </span>
+                                          <span className="text-[10px] text-zinc-500">
+                                            {row.ratedCount}/{normalizedGroupMembers.length} vu{row.ratedCount > 1 ? 's' : ''}
+                                          </span>
+                                        </div>
+                                      ) : (
+                                        <span className="text-zinc-600">—</span>
+                                      )}
+                                    </td>
+
+                                    <td className="py-2.5 px-2 text-center border-r border-zinc-800/80">
+                                      {row.ratedCount >= 2 ? (
+                                        <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${getSpreadBadgeClass(row.spread)}`}>
+                                          ±{formatRating(row.spread)}
+                                        </span>
+                                      ) : (
+                                        <span className="text-zinc-700 text-[10px]">—</span>
+                                      )}
+                                    </td>
+
+                                    {normalizedGroupMembers.map((member) => {
+                                      const entry = row.g?.byUid?.[member.uid];
+                                      const delta =
+                                        entry && row.ratedCount >= 2
+                                          ? Math.round((entry.avg - row.groupAvg) * 10) / 10
+                                          : null;
+                                      return (
+                                        <td key={member.uid} className={`py-2.5 px-2 text-center ${member.isMe ? 'bg-red-950/10' : ''}`}>
+                                          {entry ? (
+                                            <div className="inline-flex flex-col items-center gap-0.5">
+                                              <span className={`inline-flex items-center px-2 py-0.5 rounded-md border font-bold text-xs ${getRatingToneClass(entry.avg)}`}>
+                                                {formatRating(entry.avg)}
+                                              </span>
+                                              <span className="text-[9px] text-zinc-500 flex items-center gap-1">
+                                                {delta !== null && (
+                                                  <span className={delta > 0 ? 'text-emerald-400 font-semibold' : delta < 0 ? 'text-rose-400 font-semibold' : 'text-zinc-500'}>
+                                                    {formatSignedDelta(delta)}
+                                                  </span>
+                                                )}
+                                                {entry.views >= 2 && <span className="text-zinc-500">{entry.views}x</span>}
+                                              </span>
+                                            </div>
+                                          ) : (
+                                            <span className="text-zinc-700">—</span>
+                                          )}
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                            <tfoot>
+                              <tr className="border-t-2 border-zinc-700/80 bg-zinc-900/95 text-xs">
+                                <td className="sticky left-0 z-10 bg-zinc-900 py-3 px-3 font-black text-zinc-200 border-r border-zinc-800">
+                                  Moyenne ({groupCompareData.footerGroupCount} titre{groupCompareData.footerGroupCount > 1 ? 's' : ''})
+                                </td>
+                                <td className="py-3 px-2.5 text-center">
+                                  {groupCompareData.footerGroupAvg !== null ? (
+                                    <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full border font-black text-xs ${getRatingToneClass(groupCompareData.footerGroupAvg)}`}>
+                                      {formatRating(groupCompareData.footerGroupAvg)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-zinc-600">—</span>
+                                  )}
+                                </td>
+                                <td className="py-3 px-2 text-center border-r border-zinc-800/80 text-zinc-600">
+                                  —
+                                </td>
+                                {normalizedGroupMembers.map((member) => {
+                                  const f = groupCompareData.footerByUid[member.uid];
+                                  return (
+                                    <td key={member.uid} className={`py-3 px-2 text-center ${member.isMe ? 'bg-red-950/15' : ''}`}>
+                                      {f && f.avg !== null ? (
+                                        <div className="inline-flex flex-col items-center gap-0.5">
+                                          <span className={`inline-flex items-center px-2 py-0.5 rounded-md border font-black text-xs ${getRatingToneClass(f.avg)}`}>
+                                            {formatRating(f.avg)}
+                                          </span>
+                                          <span className="text-[9px] text-zinc-500">{f.count} vu{f.count > 1 ? 's' : ''}</span>
+                                        </div>
+                                      ) : (
+                                        <span className="text-zinc-600">—</span>
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            </tfoot>
+                          </table>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                          {groupCompareData.filteredRows.map((row) => {
+                            const poster = getPosterForMovie(row.item);
+                            return (
+                              <div
+                                key={row.item.id}
+                                onClick={() => setSelectedMovieId(row.item.id)}
+                                className="rounded-xl bg-zinc-950/80 border border-zinc-800 hover:border-indigo-500/60 p-3.5 space-y-3 cursor-pointer transition"
+                              >
+                                <div className="flex items-start gap-3">
+                                  <div className={`w-11 h-16 rounded-lg overflow-hidden bg-gradient-to-br ${row.item.gradient} shrink-0`}>
+                                    {poster && (
+                                      <img src={poster} alt={row.item.title} loading="lazy" className="w-full h-full object-cover" />
+                                    )}
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-start justify-between gap-2">
+                                      <div className="min-w-0">
+                                        <h4 className="text-sm font-black text-zinc-100 truncate">{row.item.title}</h4>
+                                        <p className="text-[11px] text-zinc-400">
+                                          {row.item.year} · {getItemBadgeLabel(row.item)} · {row.ratedCount}/{normalizedGroupMembers.length} vu{row.ratedCount > 1 ? 's' : ''}
+                                        </p>
+                                      </div>
+                                      {row.groupAvg !== null && (
+                                        <RatingBadge value={row.groupAvg} size="sm" />
+                                      )}
+                                    </div>
+                                    {row.ratedCount >= 2 && (
+                                      <div className="flex items-center gap-2 mt-1.5 text-[10px]">
+                                        <span className="text-zinc-500">
+                                          Min {formatRating(row.min)} · Max {formatRating(row.max)}
+                                        </span>
+                                        <span className={`font-bold px-1.5 py-0.5 rounded-full border ${getSpreadBadgeClass(row.spread)}`}>
+                                          ±{formatRating(row.spread)}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="space-y-2 pt-1 border-t border-zinc-800/80">
+                                  {normalizedGroupMembers.map((member) => {
+                                    const entry = row.g?.byUid?.[member.uid];
+                                    const delta =
+                                      entry && row.ratedCount >= 2
+                                        ? Math.round((entry.avg - row.groupAvg) * 10) / 10
+                                        : null;
+                                    return (
+                                      <div key={member.uid} className="flex items-center gap-2 text-xs">
+                                        <UserAvatar avatar={member.avatar} name={member.profileName} size="xs" />
+                                        <span className={`w-20 truncate font-semibold text-[11px] ${member.isMe ? 'text-red-400' : 'text-zinc-300'}`}>
+                                          {member.isMe ? 'Toi' : member.profileName}
+                                        </span>
+                                        <div className="flex-1 h-2 rounded-full bg-zinc-800/80 overflow-hidden">
+                                          {entry && (
+                                            <div
+                                              className={`h-full rounded-full bg-gradient-to-r ${getRatingBarGradient(entry.avg)}`}
+                                              style={{ width: `${Math.max(4, (entry.avg / 10) * 100)}%` }}
+                                            />
+                                          )}
+                                        </div>
+                                        <div className="w-16 text-right shrink-0 flex items-center justify-end gap-1">
+                                          {entry ? (
+                                            <>
+                                              <span className="font-black text-zinc-100">{formatRating(entry.avg)}</span>
+                                              {delta !== null && (
+                                                <span className={`text-[9px] font-bold ${delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-rose-400' : 'text-zinc-500'}`}>
+                                                  {formatSignedDelta(delta)}
+                                                </span>
+                                              )}
+                                            </>
+                                          ) : (
+                                            <span className="text-[10px] text-zinc-600">—</span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Head-to-Head 1-vs-1 Duel */}
+                    {groupCompareData.headToHead && (
+                      <div className="bg-zinc-900/70 border border-indigo-900/50 rounded-2xl p-5 space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <h3 className="font-bold text-sm flex items-center gap-2 text-indigo-200">
+                            <ArrowLeftRight className="w-4 h-4 text-indigo-400" />
+                            Face-à-face 1 vs 1
+                          </h3>
+
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <select
+                              value={groupCompareData.headToHead.memberA.uid}
+                              onChange={(e) => setDuelMemberA(e.target.value)}
+                              className="max-w-[170px] px-2.5 py-1.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs font-semibold focus:outline-none focus:border-indigo-500"
+                            >
+                              {normalizedGroupMembers.map((m) => (
+                                <option key={m.uid} value={m.uid}>
+                                  {m.isMe ? `${m.profileName} (Toi)` : m.profileName}
+                                </option>
+                              ))}
+                            </select>
+                            <span className="text-xs font-black text-zinc-500">VS</span>
+                            <select
+                              value={groupCompareData.headToHead.memberB.uid}
+                              onChange={(e) => setDuelMemberB(e.target.value)}
+                              className="max-w-[170px] px-2.5 py-1.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs font-semibold focus:outline-none focus:border-indigo-500"
+                            >
+                              {normalizedGroupMembers
+                                .filter((m) => m.uid !== groupCompareData.headToHead.memberA.uid)
+                                .map((m) => (
+                                  <option key={m.uid} value={m.uid}>
+                                    {m.isMe ? `${m.profileName} (Toi)` : m.profileName}
+                                  </option>
+                                ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        {groupCompareData.headToHead.commonCount === 0 ? (
+                          <p className="text-xs text-zinc-400 bg-zinc-950/60 border border-zinc-800 rounded-xl p-4">
+                            Ces deux membres n'ont encore aucun titre en commun dans cette catégorie.
+                          </p>
+                        ) : (
+                          <>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                              <div className="bg-zinc-950/70 border border-zinc-800 rounded-xl p-3.5 text-center">
+                                <p className="text-[10px] uppercase font-bold text-indigo-400">Affinité de goûts</p>
+                                <p className="text-2xl font-black text-indigo-300 mt-1">
+                                  {groupCompareData.headToHead.affinityPct}%
+                                </p>
+                                <p className="text-[11px] text-zinc-500">
+                                  écart moy. ±{formatRating(groupCompareData.headToHead.meanAbsDiff)} pt
+                                </p>
+                              </div>
+
+                              <div className="bg-zinc-950/70 border border-zinc-800 rounded-xl p-3.5 text-center">
+                                <p className="text-[10px] uppercase font-bold text-zinc-400">Titres en commun</p>
+                                <p className="text-2xl font-black text-zinc-100 mt-1">
+                                  {groupCompareData.headToHead.commonCount}
+                                </p>
+                                <p className="text-[11px] text-zinc-500">dans cette catégorie</p>
+                              </div>
+
+                              <div className="bg-zinc-950/70 border border-zinc-800 rounded-xl p-3.5 flex items-center justify-center text-center">
+                                {groupCompareData.headToHead.meanDiff === 0 ? (
+                                  <p className="text-xs text-zinc-300 font-semibold">
+                                    Même sévérité au dixième près !
+                                  </p>
+                                ) : (
+                                  <div className="space-y-1">
+                                    <p className="text-[10px] uppercase font-bold text-emerald-400">Plus généreux</p>
+                                    <p className="text-sm font-black text-zinc-100">
+                                      {groupCompareData.headToHead.meanDiff > 0
+                                        ? groupCompareData.headToHead.memberA.profileName
+                                        : groupCompareData.headToHead.memberB.profileName}
+                                    </p>
+                                    <p className="text-[11px] text-zinc-400">
+                                      +{formatRating(Math.abs(groupCompareData.headToHead.meanDiff))} pt en moyenne
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <div className="space-y-2">
+                                <p className="text-xs font-bold text-emerald-400">Coups de cœur en commun</p>
+                                {groupCompareData.headToHead.topCommon.map((c) => (
+                                  <div
+                                    key={c.item.id}
+                                    onClick={() => setSelectedMovieId(c.item.id)}
+                                    className="flex items-center justify-between gap-2 text-xs bg-zinc-950/70 border border-zinc-800/80 rounded-lg p-2.5 cursor-pointer hover:border-emerald-600/50"
+                                  >
+                                    <span className="font-semibold truncate">{c.item.title}</span>
+                                    <div className="flex items-center gap-1.5 shrink-0 text-[11px]">
+                                      <span className={`px-1.5 py-0.5 rounded border font-bold ${getRatingToneClass(c.ratingA)}`}>
+                                        {formatRating(c.ratingA)}
+                                      </span>
+                                      <span className="text-zinc-600">·</span>
+                                      <span className={`px-1.5 py-0.5 rounded border font-bold ${getRatingToneClass(c.ratingB)}`}>
+                                        {formatRating(c.ratingB)}
+                                      </span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+
+                              <div className="space-y-2">
+                                <p className="text-xs font-bold text-rose-400">Plus gros désaccords</p>
+                                {groupCompareData.headToHead.biggestClashes.length === 0 ? (
+                                  <p className="text-xs text-zinc-500 bg-zinc-950/50 border border-zinc-800/80 rounded-lg p-2.5">
+                                    Aucune divergence : vous êtes 100 % d'accord !
+                                  </p>
+                                ) : (
+                                  groupCompareData.headToHead.biggestClashes.map((c) => (
+                                    <div
+                                      key={c.item.id}
+                                      onClick={() => setSelectedMovieId(c.item.id)}
+                                      className="flex items-center justify-between gap-2 text-xs bg-zinc-950/70 border border-zinc-800/80 rounded-lg p-2.5 cursor-pointer hover:border-rose-600/50"
+                                    >
+                                      <div className="min-w-0">
+                                        <p className="font-semibold truncate">{c.item.title}</p>
+                                        <p className="text-[10px] text-zinc-500">écart de {formatRating(c.absDiff)} pt</p>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 shrink-0 text-[11px]">
+                                        <span className={`px-1.5 py-0.5 rounded border font-bold ${getRatingToneClass(c.ratingA)}`}>
+                                          {formatRating(c.ratingA)}
+                                        </span>
+                                        <span className="text-zinc-600">vs</span>
+                                        <span className={`px-1.5 py-0.5 rounded border font-bold ${getRatingToneClass(c.ratingB)}`}>
+                                          {formatRating(c.ratingB)}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  ))
+                                )}
+                              </div>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -3918,26 +5264,39 @@ export default function App() {
                         ? `Membres de « ${groupData?.name || groupCode} » (${activeGroupMemberCount})`
                         : 'Membres du groupe actif'}
                     </h3>
-                    {groupCode && (
-                      <span className="text-[11px] font-mono text-zinc-400 bg-zinc-950 border border-zinc-800 px-2.5 py-1 rounded-lg">
-                        Code : <strong className="text-red-400">{groupCode}</strong>
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {groupCode && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStatsView('group');
+                              setActiveTab('stats');
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition"
+                          >
+                            <Scale className="w-3.5 h-3.5" />
+                            Comparer les notes
+                          </button>
+                          <span className="text-[11px] font-mono text-zinc-400 bg-zinc-950 border border-zinc-800 px-2.5 py-1 rounded-lg">
+                            Code : <strong className="text-red-400">{groupCode}</strong>
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
 
-                  {!groupCode || activeGroupMembers.length === 0 ? (
+                  {!groupCode || normalizedGroupMembers.length === 0 ? (
                     <p className="text-xs text-zinc-500">
                       Crée, rejoins ou sélectionne un groupe ci-dessus pour voir ses membres, leurs icônes et leurs moyennes.
                     </p>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                      {activeGroupMembers.map((member) => {
-                        const count = Object.values(member.viewingsByMovie || {}).reduce(
-                          (a, l) => a + l.length,
-                          0
-                        );
-                        const isMe = member.uid === userId;
-                        const isLeaderMember = groupData?.createdBy === member.uid;
+                      {normalizedGroupMembers.map((member) => {
+                        const globalS = computeSetStats(ALL_TITLES, member.viewingsByMovie);
+                        const mcuS = computeSetStats(MCU_MOVIES, member.viewingsByMovie);
+                        const isMe = member.isMe;
+                        const isLeaderMember = member.isLeader;
                         return (
                           <div
                             key={member.uid}
@@ -3945,13 +5304,13 @@ export default function App() {
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               <UserAvatar
-                                avatar={isMe ? avatar : member.avatar}
-                                name={isMe ? profileName : member.profileName}
+                                avatar={member.avatar}
+                                name={member.profileName}
                                 size="md"
                               />
-                              <div className="min-w-0">
+                              <div className="min-w-0 space-y-0.5">
                                 <p className="text-sm font-bold flex items-center gap-1.5 flex-wrap">
-                                  <span className="truncate">{member.profileName || 'Anonyme'}</span>
+                                  <span className="truncate">{member.profileName}</span>
                                   {isLeaderMember && (
                                     <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
                                       <Crown className="w-2.5 h-2.5" /> Chef
@@ -3959,7 +5318,13 @@ export default function App() {
                                   )}
                                   {isMe && <span className="text-[10px] text-red-400">(Toi)</span>}
                                 </p>
-                                <p className="text-xs text-zinc-400">{count} visionnements</p>
+                                <p className="text-[11px] text-zinc-400 flex items-center gap-2 flex-wrap">
+                                  <span>{mcuS.seenCount}/{MCU_MOVIES.length} films MCU</span>
+                                  <span>· {globalS.totalViewings} vues</span>
+                                  {globalS.itemAvg !== null && (
+                                    <span className="text-amber-300 font-bold">· moy. {formatRating(globalS.itemAvg)}/10</span>
+                                  )}
+                                </p>
                               </div>
                             </div>
                             {!isMe && (
@@ -4440,10 +5805,13 @@ export default function App() {
 
                 <div className="flex flex-wrap items-center gap-2 mt-3">
                   <RatingBadge value={getMovieAverage(activeViewingsMap[selectedMovie.id])} size="lg" />
-                  {groupAveragesByMovie[selectedMovie.id] && activeGroupMembers.length > 1 && (
+                  {groupAveragesByMovie[selectedMovie.id] && normalizedGroupMembers.length > 1 && (
                     <span className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-indigo-950/70 border border-indigo-700/50 text-indigo-300 font-semibold">
                       <Users className="w-3.5 h-3.5" />
                       Moyenne groupe : {formatRating(groupAveragesByMovie[selectedMovie.id].avg)}/10
+                      <span className="text-indigo-400/80 text-[11px]">
+                        ({groupAveragesByMovie[selectedMovie.id].count}/{normalizedGroupMembers.length})
+                      </span>
                     </span>
                   )}
                 </div>
@@ -4706,37 +6074,88 @@ export default function App() {
                 )}
               </div>
 
-              {activeGroupMembers.length > 1 && (
-                <div className="space-y-2 pt-2 border-t border-zinc-800">
-                  <h3 className="text-sm font-bold flex items-center gap-2">
-                    <Users className="w-4 h-4 text-indigo-400" /> Avis du groupe
-                  </h3>
-                  {activeGroupMembers
-                    .filter((m) => m.uid !== userId && (m.viewingsByMovie?.[selectedMovie.id]?.length || 0) > 0)
-                    .map((m) => {
-                      const list = m.viewingsByMovie[selectedMovie.id];
-                      const avg = getMovieAverage(list);
-                      const lastNote = list[list.length - 1]?.notes;
-                      return (
-                        <div
-                          key={m.uid}
-                          className="p-3 rounded-xl bg-indigo-950/30 border border-indigo-900/50 flex items-start justify-between gap-3"
-                        >
-                          <div className="flex items-start gap-2.5 min-w-0">
-                            <UserAvatar avatar={m.avatar} name={m.profileName} size="md" />
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold text-indigo-200">
-                                {m.profileName} ({list.length}x vu)
-                              </p>
-                              {lastNote && <p className="text-xs text-zinc-300 mt-1">« {lastNote} »</p>}
-                            </div>
-                          </div>
-                          <RatingBadge value={avg} size="sm" />
+              {normalizedGroupMembers.length > 1 && (() => {
+                const g = groupAveragesByMovie[selectedMovie.id];
+                const ratedMembers = normalizedGroupMembers
+                  .filter((m) => Boolean(g?.byUid?.[m.uid]))
+                  .map((m) => ({ member: m, entry: g.byUid[m.uid] }))
+                  .sort((a, b) => b.entry.avg - a.entry.avg);
+                const unseenMembers = normalizedGroupMembers.filter((m) => !g?.byUid?.[m.uid]);
+
+                return (
+                  <div className="space-y-3 pt-3 border-t border-zinc-800">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <h3 className="text-sm font-bold flex items-center gap-2">
+                        <Users className="w-4 h-4 text-indigo-400" />
+                        Comparaison du groupe — {groupData?.name || groupCode}
+                      </h3>
+                      {g && (
+                        <div className="flex items-center gap-2 text-xs">
+                          <RatingBadge value={g.avg} size="sm" />
+                          {g.count >= 2 && (
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${getSpreadBadgeClass(g.spread)}`}>
+                              min {formatRating(g.min)} · max {formatRating(g.max)} (±{formatRating(g.spread)})
+                            </span>
+                          )}
                         </div>
-                      );
-                    })}
-                </div>
-              )}
+                      )}
+                    </div>
+
+                    {ratedMembers.length === 0 ? (
+                      <p className="text-xs text-zinc-500">
+                        Personne dans le groupe n'a encore noté ce titre.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {ratedMembers.map(({ member, entry }) => {
+                          const delta = g && g.count >= 2 ? Math.round((entry.avg - g.avg) * 10) / 10 : null;
+                          return (
+                            <div
+                              key={member.uid}
+                              className={`p-3 rounded-xl border flex items-start justify-between gap-3 ${
+                                member.isMe
+                                  ? 'bg-red-950/20 border-red-500/40'
+                                  : 'bg-indigo-950/30 border-indigo-900/50'
+                              }`}
+                            >
+                              <div className="flex items-start gap-2.5 min-w-0">
+                                <UserAvatar avatar={member.avatar} name={member.profileName} size="md" />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-zinc-100 flex items-center gap-1.5 flex-wrap">
+                                    <span>{member.profileName}</span>
+                                    {member.isMe && <span className="text-[10px] text-red-400">(Toi)</span>}
+                                    <span className="text-[10px] text-zinc-400 font-normal">({entry.views}x vu)</span>
+                                  </p>
+                                  {entry.lastNote && (
+                                    <p className="text-xs text-zinc-300 mt-1">« {entry.lastNote} »</p>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex flex-col items-end gap-0.5 shrink-0">
+                                <RatingBadge value={entry.avg} size="sm" />
+                                {delta !== null && (
+                                  <span className={`text-[10px] font-bold ${
+                                    delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-rose-400' : 'text-zinc-500'
+                                  }`}>
+                                    {formatSignedDelta(delta)} vs moy.
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {unseenMembers.length > 0 && (
+                      <p className="text-[11px] text-zinc-500">
+                        Pas encore vu ({unseenMembers.length}) :{' '}
+                        {unseenMembers.map((m) => (m.isMe ? 'Toi' : m.profileName)).join(', ')}
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>
