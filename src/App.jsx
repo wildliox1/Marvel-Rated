@@ -4231,9 +4231,17 @@ export default function App() {
                               <div className="text-3xl font-black text-white/80 w-10 text-center">
                                 #{idx + 1}
                               </div>
-                              <div className="w-14 h-20 rounded-lg overflow-hidden bg-zinc-800 shrink-0">
+                              <div
+                                className="w-14 aspect-[2/3] rounded-lg overflow-hidden bg-zinc-800 shrink-0"
+                                style={{ width: '56px', height: '84px', minWidth: '56px', minHeight: '84px' }}
+                              >
                                 {poster && (
-                                  <img src={poster} alt={movie.title} className="w-full h-full object-cover" />
+                                  <img
+                                    src={poster}
+                                    alt={movie.title}
+                                    className="block w-full h-full object-cover"
+                                    style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                                  />
                                 )}
                               </div>
                               <div className="min-w-0 flex-1">
@@ -4261,7 +4269,6 @@ export default function App() {
                         <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl divide-y divide-zinc-800/80 overflow-hidden">
                           {displayRankList.slice(3).map((movie, idx) => {
                             const poster = getPosterForMovie(movie);
-                            const groupAvg = groupAveragesByMovie[movie.id];
                             return (
                               <div
                                 key={movie.id}
@@ -4295,14 +4302,7 @@ export default function App() {
                                       <RatingBadge value={movie.avg} />
                                     </>
                                   ) : (
-                                    <>
-                                      {groupAvg && normalizedGroupMembers.length > 1 && (
-                                        <span className="hidden sm:inline-flex items-center gap-1 text-xs text-indigo-300 bg-indigo-950/60 px-2 py-1 rounded-full border border-indigo-800/50">
-                                          <Users className="w-3 h-3" /> {formatRating(groupAvg.avg)}/10
-                                        </span>
-                                      )}
-                                      <RatingBadge value={movie.avg} />
-                                    </>
+                                    <RatingBadge value={movie.avg} />
                                   )}
                                 </div>
                               </div>
@@ -5870,9 +5870,17 @@ export default function App() {
                           onClick={() => setSelectedMovieId(entry.movie.id)}
                           className="bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700 rounded-xl p-4 flex gap-4 cursor-pointer transition"
                         >
-                          <div className="w-12 h-18 rounded-lg overflow-hidden bg-zinc-800 shrink-0">
+                          <div
+                            className="w-12 aspect-[2/3] rounded-lg overflow-hidden bg-zinc-800 shrink-0"
+                            style={{ width: '48px', height: '72px', minWidth: '48px', minHeight: '72px' }}
+                          >
                             {poster && (
-                              <img src={poster} alt={entry.movie.title} className="w-full h-full object-cover" />
+                              <img
+                                src={poster}
+                                alt={entry.movie.title}
+                                className="block w-full h-full object-cover"
+                                style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                              />
                             )}
                           </div>
                           <div className="flex-1 min-w-0 space-y-1.5">
