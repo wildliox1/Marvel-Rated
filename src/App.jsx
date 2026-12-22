@@ -840,7 +840,7 @@ export default function App() {
   const [watchlist, setWatchlist] = useState([]); // ordered array of item IDs (private per user)
   const [groupCode, setGroupCode] = useState(''); // currently active group
   const [groupCodes, setGroupCodes] = useState([]); // all joined/created groups
-  const [openedGroupCode, setOpenedGroupCode] = useState(null); // group opened in Amis & Groupe view
+  const [openedGroupCode, setOpenedGroupCode] = useState(null); // group opened in Profil et Groupes view
 
   // Group data (from Firestore)
   const [groupsByCode, setGroupsByCode] = useState({}); // { [code]: groupDocData }
@@ -891,7 +891,7 @@ export default function App() {
   const [journalScope, setJournalScope] = useState('all');
 
   // Stats sub-tab
-  const [statsView, setStatsView] = useState('mcu-movies'); // 'mcu-movies' | 'mcu-full' | 'non-mcu' | 'insights' | 'classement' | 'journal' | 'group'
+  const [statsView, setStatsView] = useState('classement'); // 'classement' | 'mcu-movies' | 'mcu-full' | 'non-mcu' | 'insights' | 'journal' | 'group'
   const [nonMcuStatsScope, setNonMcuStatsScope] = useState('all'); // 'all' | 'movies' | 'series'
 
   // Group comparison / matrix states
@@ -3349,7 +3349,7 @@ export default function App() {
             { id: 'catalogue', label: 'Catalogue', icon: Film },
             { id: 'watchlist', label: 'Watchlist', icon: Heart, badge: watchlist.length > 0 ? watchlist.length : null },
             { id: 'stats', label: 'Statistiques', icon: BarChart3 },
-            { id: 'amis', label: 'Amis & Groupe', icon: Users },
+            { id: 'amis', label: 'Profil et Groupes', icon: Users },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -4078,11 +4078,11 @@ export default function App() {
             {/* Sub-tab selector */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               {[
+                { id: 'classement', label: 'Classement Top', icon: Trophy },
                 { id: 'mcu-movies', label: 'Films MCU', icon: Film },
                 { id: 'mcu-full', label: 'MCU complète', icon: Layers },
                 { id: 'non-mcu', label: 'Hors-MCU', icon: Tv },
                 { id: 'insights', label: 'Insights & Fun', icon: Sparkles },
-                { id: 'classement', label: 'Classement Top', icon: Trophy },
                 { id: 'journal', label: 'Journal', icon: BookOpen, badge: stats.global.totalViewings > 0 ? stats.global.totalViewings : null },
                 { id: 'group', label: 'Groupe', icon: Users, badge: normalizedGroupMembers.length > 0 ? normalizedGroupMembers.length : null },
               ].map((st) => {
@@ -4112,7 +4112,209 @@ export default function App() {
               })}
             </div>
 
-            {/* SUB-VIEW 1: FILMS MCU (la base classique enrichie) */}
+            {/* SUB-VIEW 1: CLASSEMENT TOP */}
+            {statsView === 'classement' && (() => {
+              const isGroupRank = rankingMode === 'group' && normalizedGroupMembers.length > 1;
+              const displayRankList = isGroupRank ? groupRankedMovies : rankedMovies;
+              return (
+                <div className="space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                      {[
+                        { id: 'mcu-movie', label: 'Films MCU' },
+                        { id: 'mcu-series', label: 'Séries MCU' },
+                        { id: 'mcu-full', label: 'MCU complète' },
+                        { id: 'non-mcu-movie', label: 'Films Hors-MCU' },
+                        { id: 'non-mcu-series', label: 'Séries Hors-MCU' },
+                        { id: 'all', label: 'Tout confondu' },
+                      ].map((s) => (
+                        <button
+                          key={s.id}
+                          onClick={() => setRankingScope(s.id)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                            rankingScope === s.id
+                              ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
+                              : 'bg-zinc-900/70 text-zinc-300 border-zinc-800 hover:bg-zinc-800'
+                          }`}
+                        >
+                          {s.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {normalizedGroupMembers.length > 1 && (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <div className="inline-flex items-center p-1 rounded-xl bg-zinc-900 border border-zinc-800">
+                          <button
+                            type="button"
+                            onClick={() => setRankingMode('personal')}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                              !isGroupRank ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
+                            }`}
+                          >
+                            {activeFriend ? activeFriend.profileName : 'Mes notes'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRankingMode('group')}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                              isGroupRank ? 'bg-indigo-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
+                            }`}
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            Groupe
+                          </button>
+                        </div>
+                        {isGroupRank && (
+                          <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer select-none bg-zinc-900/70 border border-zinc-800 px-2.5 py-1.5 rounded-lg">
+                            <input
+                              type="checkbox"
+                              checked={rankingGroupMinTwo}
+                              onChange={(e) => setRankingGroupMinTwo(e.target.checked)}
+                              className="accent-indigo-500 rounded"
+                            />
+                            2+ avis
+                          </label>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {isGroupRank && (
+                    <div className="flex items-center justify-between flex-wrap gap-2 text-xs text-indigo-200 bg-indigo-950/35 border border-indigo-800/50 rounded-xl px-3.5 py-2">
+                      <span>
+                        Classement moyen du groupe <strong>{groupData?.name || groupCode}</strong> ({normalizedGroupMembers.length} membres)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGroupCompareScope(rankingScope);
+                          setStatsView('group');
+                        }}
+                        className="text-indigo-300 hover:text-white font-semibold underline"
+                      >
+                        Voir le tableau détaillé par membre →
+                      </button>
+                    </div>
+                  )}
+
+                  {displayRankList.length === 0 ? (
+                    <div className="text-center py-16 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
+                      <Trophy className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
+                      <p className="text-zinc-300 font-semibold">
+                        {isGroupRank && rankingGroupMinTwo
+                          ? 'Aucun titre noté par au moins 2 membres dans cette catégorie'
+                          : 'Aucun titre noté dans cette catégorie'}
+                      </p>
+                      <p className="text-xs text-zinc-500 mt-1">
+                        {isGroupRank && rankingGroupMinTwo
+                          ? 'Décoche « 2+ avis » ou change de catégorie pour voir le reste du classement.'
+                          : 'Clique sur un titre dans le catalogue pour enregistrer ton premier visionnement.'}
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {displayRankList.slice(0, 3).map((movie, idx) => {
+                          const poster = getPosterForMovie(movie);
+                          const medalColors = [
+                            'from-amber-500/20 to-zinc-900 border-amber-500/50',
+                            'from-zinc-400/20 to-zinc-900 border-zinc-400/40',
+                            'from-orange-700/20 to-zinc-900 border-orange-600/40',
+                          ];
+                          return (
+                            <div
+                              key={movie.id}
+                              onClick={() => setSelectedMovieId(movie.id)}
+                              className={`cursor-pointer rounded-2xl p-4 bg-gradient-to-br ${medalColors[idx]} border flex items-center gap-4 hover:scale-[1.01] transition`}
+                            >
+                              <div className="text-3xl font-black text-white/80 w-10 text-center">
+                                #{idx + 1}
+                              </div>
+                              <div className="w-14 h-20 rounded-lg overflow-hidden bg-zinc-800 shrink-0">
+                                {poster && (
+                                  <img src={poster} alt={movie.title} className="w-full h-full object-cover" />
+                                )}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <h3 className="font-bold text-sm truncate">{movie.title}</h3>
+                                <p className="text-xs text-zinc-400 mb-2">
+                                  {isGroupRank
+                                    ? `${movie.year} · ${movie.count}/${normalizedGroupMembers.length} membres${movie.count >= 2 ? ` · écart ±${formatRating(movie.spread)}` : ''}`
+                                    : `${movie.year} · ${movie.viewings.length} visionnement${movie.viewings.length > 1 ? 's' : ''}`}
+                                </p>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <RatingBadge value={movie.avg} />
+                                  {isGroupRank && movie.myRating !== null && (
+                                    <span className="text-[10px] text-zinc-300 bg-zinc-950/70 border border-zinc-700/60 px-2 py-0.5 rounded-full">
+                                      Toi {formatRating(movie.myRating)}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl divide-y divide-zinc-800/80 overflow-hidden">
+                        {displayRankList.map((movie, idx) => {
+                          const poster = getPosterForMovie(movie);
+                          const groupAvg = groupAveragesByMovie[movie.id];
+                          return (
+                            <div
+                              key={movie.id}
+                              onClick={() => setSelectedMovieId(movie.id)}
+                              className="flex items-center gap-4 p-3 hover:bg-zinc-800/50 cursor-pointer transition"
+                            >
+                              <span className="w-8 text-center font-black text-sm text-zinc-400">
+                                #{idx + 1}
+                              </span>
+                              <div className="w-10 h-14 rounded overflow-hidden bg-zinc-800 shrink-0">
+                                {poster && (
+                                  <img src={poster} alt={movie.title} className="w-full h-full object-cover" />
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <h4 className="text-sm font-bold truncate">{movie.title}</h4>
+                                <p className="text-xs text-zinc-400">
+                                  {isGroupRank
+                                    ? `${movie.year} · ${getItemShortCategory(movie)} · ${movie.count}/${normalizedGroupMembers.length} membres${movie.count >= 2 ? ` · min ${formatRating(movie.min)} / max ${formatRating(movie.max)}` : ''}`
+                                    : `${movie.year} · ${getItemShortCategory(movie)} · ${movie.viewings.length}x vu`}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                                {isGroupRank ? (
+                                  <>
+                                    {movie.myRating !== null && (
+                                      <span className="hidden sm:inline-flex items-center gap-1 text-xs text-zinc-300 bg-zinc-950/70 px-2 py-1 rounded-full border border-zinc-700/60">
+                                        Toi {formatRating(movie.myRating)}
+                                      </span>
+                                    )}
+                                    <RatingBadge value={movie.avg} />
+                                  </>
+                                ) : (
+                                  <>
+                                    {groupAvg && normalizedGroupMembers.length > 1 && (
+                                      <span className="hidden sm:inline-flex items-center gap-1 text-xs text-indigo-300 bg-indigo-950/60 px-2 py-1 rounded-full border border-indigo-800/50">
+                                        <Users className="w-3 h-3" /> {formatRating(groupAvg.avg)}/10
+                                      </span>
+                                    )}
+                                    <RatingBadge value={movie.avg} />
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* SUB-VIEW 2: FILMS MCU (la base classique enrichie) */}
             {statsView === 'mcu-movies' && (
               <div className="space-y-6">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -4233,7 +4435,7 @@ export default function App() {
               </div>
             )}
 
-            {/* SUB-VIEW 2: MCU COMPLÈTE (Films + Séries Disney+/Anim/Spéciaux + Defenders) */}
+            {/* SUB-VIEW 3: MCU COMPLÈTE (Films + Séries Disney+/Anim/Spéciaux + Defenders) */}
             {statsView === 'mcu-full' && (
               <div className="space-y-6">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -4333,7 +4535,7 @@ export default function App() {
               </div>
             )}
 
-            {/* SUB-VIEW 3: HORS-MCU (Films & Séries Legacy) */}
+            {/* SUB-VIEW 4: HORS-MCU (Films & Séries Legacy) */}
             {statsView === 'non-mcu' && (
               <div className="space-y-6">
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -4485,7 +4687,7 @@ export default function App() {
               </div>
             )}
 
-            {/* SUB-VIEW 4: INSIGHTS & FUN (Global across all 146 titles) */}
+            {/* SUB-VIEW 5: INSIGHTS & FUN (Global across all 146 titles) */}
             {statsView === 'insights' && (
               <div className="space-y-6">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -4743,7 +4945,7 @@ export default function App() {
               </div>
             )}
 
-            {/* SUB-VIEW 5: GROUPE & COMPARAISON FILM PAR FILM */}
+            {/* SUB-VIEW 7: GROUPE & COMPARAISON FILM PAR FILM */}
             {statsView === 'group' && (
               <div className="space-y-6">
                 {!authUser ? (
@@ -4778,7 +4980,7 @@ export default function App() {
                     <div className="space-y-1">
                       <h3 className="text-base font-bold">Aucun groupe sélectionné</h3>
                       <p className="text-xs text-zinc-400">
-                        Crée ou rejoins un groupe dans l'onglet Amis & Groupe pour débloquer le comparatif film par film.
+                        Crée ou rejoins un groupe dans l'onglet Profil et Groupes pour débloquer le comparatif film par film.
                       </p>
                     </div>
                     <button
@@ -4786,7 +4988,7 @@ export default function App() {
                       onClick={() => setActiveTab('amis')}
                       className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition"
                     >
-                      Aller dans Amis & Groupe
+                      Aller dans Profil et Groupes
                     </button>
                   </div>
                 ) : (
@@ -4852,7 +5054,7 @@ export default function App() {
                             }}
                             className="font-bold text-indigo-300 hover:text-white underline transition"
                           >
-                            « Amis &amp; Groupe »
+                            « Profil et Groupes »
                           </button>{' '}
                           et sélectionner l'autre groupe comme actif.
                         </span>
@@ -5625,207 +5827,7 @@ export default function App() {
               </div>
             )}
 
-            {/* SUB-VIEW 5: CLASSEMENT TOP (déplacé sous Statistiques) */}
-            {statsView === 'classement' && (() => {
-              const isGroupRank = rankingMode === 'group' && normalizedGroupMembers.length > 1;
-              const displayRankList = isGroupRank ? groupRankedMovies : rankedMovies;
-              return (
-                <div className="space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                      {[
-                        { id: 'mcu-movie', label: 'Films MCU' },
-                        { id: 'mcu-series', label: 'Séries MCU' },
-                        { id: 'mcu-full', label: 'MCU complète' },
-                        { id: 'non-mcu-movie', label: 'Films Hors-MCU' },
-                        { id: 'non-mcu-series', label: 'Séries Hors-MCU' },
-                        { id: 'all', label: 'Tout confondu' },
-                      ].map((s) => (
-                        <button
-                          key={s.id}
-                          onClick={() => setRankingScope(s.id)}
-                          className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
-                            rankingScope === s.id
-                              ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
-                              : 'bg-zinc-900/70 text-zinc-300 border-zinc-800 hover:bg-zinc-800'
-                          }`}
-                        >
-                          {s.label}
-                        </button>
-                      ))}
-                    </div>
 
-                    {normalizedGroupMembers.length > 1 && (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <div className="inline-flex items-center p-1 rounded-xl bg-zinc-900 border border-zinc-800">
-                          <button
-                            type="button"
-                            onClick={() => setRankingMode('personal')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                              !isGroupRank ? 'bg-red-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
-                            }`}
-                          >
-                            {activeFriend ? activeFriend.profileName : 'Mes notes'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setRankingMode('group')}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                              isGroupRank ? 'bg-indigo-600 text-white' : 'text-zinc-400 hover:text-zinc-200'
-                            }`}
-                          >
-                            <Users className="w-3.5 h-3.5" />
-                            Groupe
-                          </button>
-                        </div>
-                        {isGroupRank && (
-                          <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer select-none bg-zinc-900/70 border border-zinc-800 px-2.5 py-1.5 rounded-lg">
-                            <input
-                              type="checkbox"
-                              checked={rankingGroupMinTwo}
-                              onChange={(e) => setRankingGroupMinTwo(e.target.checked)}
-                              className="accent-indigo-500 rounded"
-                            />
-                            2+ avis
-                          </label>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {isGroupRank && (
-                    <div className="flex items-center justify-between flex-wrap gap-2 text-xs text-indigo-200 bg-indigo-950/35 border border-indigo-800/50 rounded-xl px-3.5 py-2">
-                      <span>
-                        Classement moyen du groupe <strong>{groupData?.name || groupCode}</strong> ({normalizedGroupMembers.length} membres)
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setGroupCompareScope(rankingScope);
-                          setStatsView('group');
-                        }}
-                        className="text-indigo-300 hover:text-white font-semibold underline"
-                      >
-                        Voir le tableau détaillé par membre →
-                      </button>
-                    </div>
-                  )}
-
-                  {displayRankList.length === 0 ? (
-                    <div className="text-center py-16 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
-                      <Trophy className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
-                      <p className="text-zinc-300 font-semibold">
-                        {isGroupRank && rankingGroupMinTwo
-                          ? 'Aucun titre noté par au moins 2 membres dans cette catégorie'
-                          : 'Aucun titre noté dans cette catégorie'}
-                      </p>
-                      <p className="text-xs text-zinc-500 mt-1">
-                        {isGroupRank && rankingGroupMinTwo
-                          ? 'Décoche « 2+ avis » ou change de catégorie pour voir le reste du classement.'
-                          : 'Clique sur un titre dans le catalogue pour enregistrer ton premier visionnement.'}
-                      </p>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {displayRankList.slice(0, 3).map((movie, idx) => {
-                          const poster = getPosterForMovie(movie);
-                          const medalColors = [
-                            'from-amber-500/20 to-zinc-900 border-amber-500/50',
-                            'from-zinc-400/20 to-zinc-900 border-zinc-400/40',
-                            'from-orange-700/20 to-zinc-900 border-orange-600/40',
-                          ];
-                          return (
-                            <div
-                              key={movie.id}
-                              onClick={() => setSelectedMovieId(movie.id)}
-                              className={`cursor-pointer rounded-2xl p-4 bg-gradient-to-br ${medalColors[idx]} border flex items-center gap-4 hover:scale-[1.01] transition`}
-                            >
-                              <div className="text-3xl font-black text-white/80 w-10 text-center">
-                                #{idx + 1}
-                              </div>
-                              <div className="w-14 h-20 rounded-lg overflow-hidden bg-zinc-800 shrink-0">
-                                {poster && (
-                                  <img src={poster} alt={movie.title} className="w-full h-full object-cover" />
-                                )}
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <h3 className="font-bold text-sm truncate">{movie.title}</h3>
-                                <p className="text-xs text-zinc-400 mb-2">
-                                  {isGroupRank
-                                    ? `${movie.year} · ${movie.count}/${normalizedGroupMembers.length} membres${movie.count >= 2 ? ` · écart ±${formatRating(movie.spread)}` : ''}`
-                                    : `${movie.year} · ${movie.viewings.length} visionnement${movie.viewings.length > 1 ? 's' : ''}`}
-                                </p>
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <RatingBadge value={movie.avg} />
-                                  {isGroupRank && movie.myRating !== null && (
-                                    <span className="text-[10px] text-zinc-300 bg-zinc-950/70 border border-zinc-700/60 px-2 py-0.5 rounded-full">
-                                      Toi {formatRating(movie.myRating)}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl divide-y divide-zinc-800/80 overflow-hidden">
-                        {displayRankList.map((movie, idx) => {
-                          const poster = getPosterForMovie(movie);
-                          const groupAvg = groupAveragesByMovie[movie.id];
-                          return (
-                            <div
-                              key={movie.id}
-                              onClick={() => setSelectedMovieId(movie.id)}
-                              className="flex items-center gap-4 p-3 hover:bg-zinc-800/50 cursor-pointer transition"
-                            >
-                              <span className="w-8 text-center font-black text-sm text-zinc-400">
-                                #{idx + 1}
-                              </span>
-                              <div className="w-10 h-14 rounded overflow-hidden bg-zinc-800 shrink-0">
-                                {poster && (
-                                  <img src={poster} alt={movie.title} className="w-full h-full object-cover" />
-                                )}
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <h4 className="text-sm font-bold truncate">{movie.title}</h4>
-                                <p className="text-xs text-zinc-400">
-                                  {isGroupRank
-                                    ? `${movie.year} · ${getItemShortCategory(movie)} · ${movie.count}/${normalizedGroupMembers.length} membres${movie.count >= 2 ? ` · min ${formatRating(movie.min)} / max ${formatRating(movie.max)}` : ''}`
-                                    : `${movie.year} · ${getItemShortCategory(movie)} · ${movie.viewings.length}x vu`}
-                                </p>
-                              </div>
-                              <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                                {isGroupRank ? (
-                                  <>
-                                    {movie.myRating !== null && (
-                                      <span className="hidden sm:inline-flex items-center gap-1 text-xs text-zinc-300 bg-zinc-950/70 px-2 py-1 rounded-full border border-zinc-700/60">
-                                        Toi {formatRating(movie.myRating)}
-                                      </span>
-                                    )}
-                                    <RatingBadge value={movie.avg} />
-                                  </>
-                                ) : (
-                                  <>
-                                    {groupAvg && normalizedGroupMembers.length > 1 && (
-                                      <span className="hidden sm:inline-flex items-center gap-1 text-xs text-indigo-300 bg-indigo-950/60 px-2 py-1 rounded-full border border-indigo-800/50">
-                                        <Users className="w-3 h-3" /> {formatRating(groupAvg.avg)}/10
-                                      </span>
-                                    )}
-                                    <RatingBadge value={movie.avg} />
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )}
-                </div>
-              );
-            })()}
 
             {/* SUB-VIEW 6: JOURNAL (déplacé sous Statistiques) */}
             {statsView === 'journal' && (
@@ -5912,7 +5914,7 @@ export default function App() {
           </div>
         )}
 
-        {/* TAB 4: AMIS & GROUPE */}
+        {/* TAB 4: PROFIL ET GROUPES */}
         {activeTab === 'amis' && (
           <div className="space-y-6">
             {!authUser ? (
