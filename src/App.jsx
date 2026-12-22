@@ -513,6 +513,95 @@ function getEasterEggType(movie) {
     return 'deadpool-wolverine';
   }
 
+  if (
+    id === 'iron-man' ||
+    id === 'iron-man-1' ||
+    id === 'ironman' ||
+    id === 'ironman-1' ||
+    id === 'im1' ||
+    wiki === 'iron_man_(2008_film)' ||
+    wiki === 'iron_man_(film)' ||
+    wiki.includes('iron_man_(2008') ||
+    (movie.type !== 'series' && (titleNorm === 'iron man' || titleNorm === 'iron man 1'))
+  ) {
+    return 'iron-man';
+  }
+
+  if (
+    id === 'guardians-1' ||
+    id === 'guardians' ||
+    id === 'gotg-1' ||
+    id === 'gotg' ||
+    id === 'guardians-of-the-galaxy' ||
+    id === 'guardians-of-the-galaxy-1' ||
+    wiki === 'guardians_of_the_galaxy_(film)' ||
+    wiki.includes('guardians_of_the_galaxy_(2014') ||
+    (movie.type !== 'series' &&
+      !id.includes('2') &&
+      !id.includes('3') &&
+      !id.includes('holiday') &&
+      !titleNorm.includes('vol. 2') &&
+      !titleNorm.includes('vol 2') &&
+      !titleNorm.includes('vol. 3') &&
+      !titleNorm.includes('vol 3') &&
+      !titleNorm.includes('holiday') &&
+      !titleNorm.includes('noel') &&
+      !titleNorm.includes('special') &&
+      (titleNorm === 'guardians of the galaxy' ||
+        titleNorm === 'les gardiens de la galaxie' ||
+        titleNorm === 'gardiens de la galaxie' ||
+        titleNorm.includes('guardians of the galaxy vol. 1') ||
+        titleNorm.includes('guardians of the galaxy vol 1') ||
+        titleNorm.includes('gardiens de la galaxie vol. 1') ||
+        titleNorm.includes('gardiens de la galaxie vol 1') ||
+        (Number(movie.year) === 2014 && (titleNorm.includes('guardians') || titleNorm.includes('gardiens')))))
+  ) {
+    return 'guardians-1';
+  }
+
+  if (
+    id === 'civil-war' ||
+    id === 'cap-3' ||
+    id === 'captain-america-3' ||
+    id === 'captain-america-civil-war' ||
+    wiki.includes('civil_war') ||
+    titleNorm.includes('civil war') ||
+    titleNorm.includes('guerre civile')
+  ) {
+    return 'civil-war';
+  }
+
+  if (
+    id === 'avengers-3' ||
+    id === 'avengers-infinity-war' ||
+    id === 'infinity-war' ||
+    wiki.includes('infinity_war') ||
+    titleNorm.includes('infinity war') ||
+    titleNorm.includes("guerre de l'infini")
+  ) {
+    return 'infinity-war';
+  }
+
+  if (
+    id === 'fantastic-four-first-steps' ||
+    id === 'the-fantastic-four-first-steps' ||
+    id === 'fantastic-four-2025' ||
+    id === 'f4-2025' ||
+    id === 'f4-first-steps' ||
+    id === 'f4-mcu' ||
+    id === 'fantastic-four-mcu' ||
+    wiki.includes('first_steps') ||
+    titleNorm.includes('first steps') ||
+    titleNorm.includes('premiers pas') ||
+    ((titleNorm.includes('fantastic four') ||
+      titleNorm.includes('4 fantastiques') ||
+      titleNorm.includes('quatre fantastiques')) &&
+      Number(movie.year) >= 2024 &&
+      movie.universe !== 'non-mcu')
+  ) {
+    return 'fantastic-four';
+  }
+
   return null;
 }
 
@@ -595,6 +684,70 @@ const SECRET_WARS_CRACKS = [
   'M 780 0 L 745 105 L 800 175 L 740 265',
   'M 260 1000 L 295 895 L 255 820 L 315 765',
   'M 750 1000 L 710 905 L 755 825 L 695 755',
+];
+
+const ARC_REACTOR_COILS = Array.from({ length: 10 }, (_, idx) => idx * 36);
+
+const GOTG_STARS = [
+  { left: '6%', top: '12%', size: 2, delay: '0s', dur: '3.2s' },
+  { left: '15%', top: '28%', size: 3, delay: '0.6s', dur: '4.1s' },
+  { left: '24%', top: '8%', size: 2, delay: '1.1s', dur: '3.7s' },
+  { left: '36%', top: '18%', size: 2, delay: '0.3s', dur: '2.9s' },
+  { left: '49%', top: '7%', size: 3, delay: '1.4s', dur: '4.3s' },
+  { left: '62%', top: '15%', size: 2, delay: '0.8s', dur: '3.4s' },
+  { left: '75%', top: '10%', size: 3, delay: '0.2s', dur: '3.9s' },
+  { left: '88%', top: '22%', size: 2, delay: '1.0s', dur: '4.5s' },
+  { left: '93%', top: '44%', size: 2, delay: '0.5s', dur: '3.6s' },
+  { left: '84%', top: '72%', size: 3, delay: '1.3s', dur: '4.0s' },
+  { left: '70%', top: '86%', size: 2, delay: '0.7s', dur: '3.3s' },
+  { left: '54%', top: '91%', size: 2, delay: '1.6s', dur: '3.8s' },
+  { left: '31%', top: '84%', size: 3, delay: '0.4s', dur: '4.2s' },
+  { left: '17%', top: '74%', size: 2, delay: '0.9s', dur: '3.5s' },
+  { left: '8%', top: '52%', size: 3, delay: '1.2s', dur: '4.4s' },
+  { left: '44%', top: '88%', size: 2, delay: '0.15s', dur: '3.1s' },
+];
+
+const INFINITY_STONES = [
+  { label: 'Espace', color: '#38bdf8' },
+  { label: 'Esprit', color: '#facc15' },
+  { label: 'Réalité', color: '#ef4444' },
+  { label: 'Pouvoir', color: '#a855f7' },
+  { label: 'Temps', color: '#22c55e' },
+  { label: 'Âme', color: '#f97316' },
+];
+
+const INFINITY_DUST_PARTICLES = Array.from({ length: 42 }, (_, idx) => {
+  const row = Math.floor(idx / 7);
+  const col = idx % 7;
+  const seed = (idx * 37 + 13) % 23;
+  const left = 24 + col * 8.5 + (seed % 5) - 2;
+  const top = 28 + row * 7.8 + ((seed * 3) % 5) - 2;
+  const dx = 95 + (seed * 9) + (col * 16);
+  const dy = -110 - ((seed * 7) % 130) + ((row - 2) * 14);
+  const size = 2.5 + (seed % 5);
+  const colors = ['#d6c3a5', '#a8a29e', '#f59e0b', '#e7e5e4', '#78716c', '#fbbf24'];
+  const delay = 1.68 + col * 0.09 + (seed % 7) * 0.06;
+  const dur = 1.6 + (seed % 6) * 0.22;
+  return {
+    left: `${left.toFixed(1)}%`,
+    top: `${top.toFixed(1)}%`,
+    size: `${size.toFixed(1)}px`,
+    dx: `${dx}px`,
+    dy: `${dy}px`,
+    rot: `${(idx % 2 === 0 ? 1 : -1) * (60 + seed * 8)}deg`,
+    color: colors[idx % colors.length],
+    delay: `${delay.toFixed(2)}s`,
+    dur: `${dur.toFixed(2)}s`,
+  };
+});
+
+const F4_STARBURSTS = [
+  { left: '10%', top: '16%', size: 22, delay: '0s' },
+  { left: '88%', top: '18%', size: 26, delay: '0.6s' },
+  { left: '14%', top: '80%', size: 18, delay: '1.1s' },
+  { left: '86%', top: '78%', size: 24, delay: '0.3s' },
+  { left: '26%', top: '10%', size: 14, delay: '1.4s' },
+  { left: '74%', top: '88%', size: 16, delay: '0.8s' },
 ];
 
 const EASTER_EGG_CSS = `
@@ -756,8 +909,112 @@ const EASTER_EGG_CSS = `
   65% { opacity: 1; transform: scale(1.04) rotate(1.5deg); }
   100% { opacity: 1; transform: scale(1) rotate(0deg); }
 }
+@keyframes imReactorPulse {
+  0%, 100% { filter: drop-shadow(0 0 14px rgba(56,189,248,0.85)) drop-shadow(0 0 34px rgba(14,165,233,0.45)); transform: scale(1); }
+  50% { filter: drop-shadow(0 0 24px rgba(186,230,253,1)) drop-shadow(0 0 52px rgba(56,189,248,0.75)); transform: scale(1.025); }
+}
+@keyframes imReactorPowerUp {
+  0% { opacity: 0; transform: scale(0.5); filter: brightness(0.4) blur(6px); }
+  45% { opacity: 1; transform: scale(1.08); filter: brightness(1.8) blur(0); }
+  100% { opacity: 1; transform: scale(1); filter: brightness(1) blur(0); }
+}
+@keyframes imHudSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes gotgReelSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes gotgNoteFloat {
+  0% { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.85) rotate(-8deg); }
+  25% { opacity: 0.9; }
+  85% { opacity: 0.5; }
+  100% { opacity: 0; transform: translate3d(18px, -110px, 0) scale(1.1) rotate(12deg); }
+}
+@keyframes gotgEqBounce {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+@keyframes gotgStarTwinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 0.95; transform: scale(1.3); }
+}
+@keyframes cwSlideLeft {
+  0% { opacity: 0; transform: translateX(-48px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes cwSlideRight {
+  0% { opacity: 0; transform: translateX(48px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes cwSeamFlash {
+  0% { opacity: 0; transform: scaleY(0); }
+  35% { opacity: 1; transform: scaleY(1); }
+  100% { opacity: 0.8; transform: scaleY(1); }
+}
+@keyframes cwClashPop {
+  0% { opacity: 0; transform: scale(0.82); }
+  65% { opacity: 1; transform: scale(1.03); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes iwSnapFlash {
+  0%, 62% { opacity: 0; }
+  67% { opacity: 0.92; }
+  100% { opacity: 0; }
+}
+@keyframes iwSnapRing {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.15); border-width: 8px; }
+  25% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(3.2); border-width: 1px; }
+}
+@keyframes iwSnapWord {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5) rotate(-8deg); }
+  25% { opacity: 1; transform: translate(-50%, -50%) scale(1.12) rotate(-2deg); }
+  70% { opacity: 0.9; transform: translate(-50%, -54%) scale(1.02) rotate(0deg); }
+  100% { opacity: 0; transform: translate(-50%, -65%) scale(1.25) rotate(3deg); }
+}
+@keyframes iwDustCardFade {
+  0% { opacity: 0; transform: scale(0.95) translateY(14px); filter: blur(4px); }
+  14% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0px); }
+  58% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) skewX(0deg); filter: blur(0px) saturate(1); }
+  74% { opacity: 0.72; transform: translate3d(10px, -6px, 0) scale(1.01) skewX(-3deg); filter: blur(1.5px) grayscale(0.45) contrast(1.15); }
+  88% { opacity: 0.28; transform: translate3d(28px, -18px, 0) scale(1.03) skewX(-8deg); filter: blur(5px) grayscale(0.9); }
+  100% { opacity: 0; transform: translate3d(52px, -32px, 0) scale(1.05) skewX(-12deg); filter: blur(12px) grayscale(1); }
+}
+@keyframes iwDustBlow {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.4) rotate(0deg); }
+  14% { opacity: 0.95; transform: translate3d(calc(var(--dx) * 0.12), calc(var(--dy) * 0.08), 0) scale(1.1) rotate(18deg); }
+  70% { opacity: 0.72; }
+  100% { opacity: 0; transform: translate3d(var(--dx), var(--dy), 0) scale(0.15) rotate(var(--rot)); }
+}
+@keyframes iwAfterText {
+  0%, 72% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes f4Hover {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes f4BeepBar {
+  0%, 100% { transform: scaleY(0.35); opacity: 0.7; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+@keyframes f4AntennaBlink {
+  0%, 40%, 100% { fill: #38bdf8; filter: drop-shadow(0 0 6px rgba(56,189,248,0.9)); }
+  55% { fill: #e0f2fe; filter: drop-shadow(0 0 12px rgba(255,255,255,1)); }
+}
+@keyframes f4EyeBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.12); }
+}
+@keyframes f4StarPulse {
+  0%, 100% { transform: scale(0.88) rotate(0deg); opacity: 0.55; }
+  50% { transform: scale(1.12) rotate(12deg); opacity: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ee-anim { animation: none !important; transition: none !important; }
+  .ee-iw-keep { opacity: 1 !important; filter: none !important; transform: none !important; }
 }
 `;
 
@@ -3040,6 +3297,11 @@ export default function App() {
       'secret-wars': `0 0 ${12 + intensity * 28}px rgba(255,255,255,${0.4 + intensity * 0.55}), 0 0 ${18 + intensity * 30}px rgba(16,185,129,${0.22 + intensity * 0.5})`,
       'brand-new-day': `0 0 ${12 + intensity * 24}px rgba(239,68,68,${0.3 + intensity * 0.55}), 0 0 ${18 + intensity * 30}px rgba(59,130,246,${0.24 + intensity * 0.5})`,
       'deadpool-wolverine': `0 0 ${12 + intensity * 24}px rgba(220,38,38,${0.35 + intensity * 0.55}), 0 0 ${18 + intensity * 32}px rgba(250,204,21,${0.25 + intensity * 0.55})`,
+      'iron-man': `0 0 ${12 + intensity * 28}px rgba(56,189,248,${0.35 + intensity * 0.6}), 0 0 ${22 + intensity * 36}px rgba(14,165,233,${0.22 + intensity * 0.5})`,
+      'guardians-1': `0 0 ${12 + intensity * 24}px rgba(249,115,22,${0.3 + intensity * 0.55}), 0 0 ${20 + intensity * 32}px rgba(192,132,252,${0.24 + intensity * 0.52})`,
+      'civil-war': `${-4 - intensity * 8}px 0 ${12 + intensity * 20}px rgba(59,130,246,${0.35 + intensity * 0.55}), ${4 + intensity * 8}px 0 ${12 + intensity * 20}px rgba(239,68,68,${0.35 + intensity * 0.55})`,
+      'infinity-war': `0 0 ${12 + intensity * 26}px rgba(245,158,11,${0.32 + intensity * 0.58}), 0 0 ${20 + intensity * 36}px rgba(168,85,247,${0.22 + intensity * 0.52})`,
+      'fantastic-four': `0 0 ${12 + intensity * 26}px rgba(14,165,233,${0.32 + intensity * 0.58}), 0 0 ${20 + intensity * 32}px rgba(255,255,255,${0.28 + intensity * 0.5})`,
     };
     return {
       boxShadow: glowMap[eggType],
@@ -9561,6 +9823,864 @@ export default function App() {
                   Fermer
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EASTER EGG 7: IRON MAN (2008) — ARC REACTOR CIRCULAIRE MARK I / III */}
+      {activeEasterEgg?.type === 'iron-man' && (
+        <div
+          key={`im-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Iron Man (2008) — Arc Reactor"
+          onClick={() => setActiveEasterEgg(null)}
+          className="fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex items-center justify-center p-4"
+          style={{
+            background: 'radial-gradient(circle at 50% 42%, rgba(14,165,233,0.30) 0%, rgba(12,44,82,0.42) 38%, rgba(2,6,14,0.98) 78%)',
+          }}
+        >
+          <div className="pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
+            <svg
+              viewBox="0 0 500 500"
+              className="ee-anim w-[min(95vw,640px)] h-[min(95vw,640px)]"
+              style={{ opacity: 0.24, animation: 'imHudSpin 42s linear infinite' }}
+            >
+              <circle cx="250" cy="250" r="232" fill="none" stroke="#38bdf8" strokeWidth="1" strokeDasharray="8 14" />
+              <circle cx="250" cy="250" r="204" fill="none" stroke="#0ea5e9" strokeWidth="1.5" strokeDasharray="44 12 6 12" />
+              <circle cx="250" cy="250" r="172" fill="none" stroke="#bae6fd" strokeWidth="0.9" strokeDasharray="2 10" />
+              {ARC_REACTOR_COILS.map((deg) => (
+                <line
+                  key={`hud-${deg}`}
+                  x1="250"
+                  y1="14"
+                  x2="250"
+                  y2="34"
+                  stroke="#38bdf8"
+                  strokeWidth="1.5"
+                  transform={`rotate(${deg} 250 250)`}
+                />
+              ))}
+            </svg>
+          </div>
+
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            {EASTER_EGG_SPARKS.map((sp, idx) => (
+              <span
+                key={idx}
+                className="ee-anim absolute rounded-full"
+                style={{
+                  left: sp.left,
+                  top: sp.top,
+                  width: `${sp.size}px`,
+                  height: `${sp.size}px`,
+                  backgroundColor: idx % 2 === 0 ? '#bae6fd' : '#38bdf8',
+                  boxShadow: '0 0 12px rgba(56,189,248,0.95)',
+                  animation: `eeSparkRise ${sp.dur} linear ${sp.delay} infinite`,
+                }}
+              />
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Fermer"
+            className="fixed top-4 right-4 z-20 p-2.5 rounded-full bg-slate-950/80 hover:bg-sky-950 border border-sky-400/40 text-sky-200 backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ee-anim relative z-10 w-full max-w-md rounded-3xl bg-slate-950/88 backdrop-blur-xl border border-sky-400/45 p-7 sm:p-9 text-center space-y-5 my-auto"
+            style={{
+              boxShadow: '0 0 58px rgba(0,0,0,0.85), 0 0 38px rgba(14,165,233,0.28), inset 0 1px 0 rgba(186,230,253,0.25)',
+              animation: 'mvCardEnter 0.65s 0.15s cubic-bezier(0.16, 1, 0.3, 1) both',
+            }}
+          >
+            <div className="flex items-center justify-center gap-4">
+              <svg
+                viewBox="0 0 180 180"
+                className="ee-anim w-28 h-28 shrink-0"
+                aria-hidden="true"
+                style={{ animation: 'imReactorPowerUp 0.9s cubic-bezier(0.16, 1, 0.3, 1) both, imReactorPulse 3.2s ease-in-out 0.9s infinite' }}
+              >
+                <circle cx="90" cy="90" r="84" fill="#1e293b" stroke="#94a3b8" strokeWidth="2.5" />
+                <circle cx="90" cy="90" r="78" fill="#0f172a" stroke="#334155" strokeWidth="1.5" />
+                <circle cx="90" cy="90" r="70" fill="#061224" stroke="#38bdf8" strokeWidth="0.9" strokeOpacity="0.45" />
+                <circle cx="90" cy="90" r="56" fill="none" stroke="#0284c7" strokeWidth="24" opacity="0.45" />
+                <circle cx="90" cy="90" r="56" fill="none" stroke="#38bdf8" strokeWidth="16" />
+                <circle cx="90" cy="90" r="56" fill="none" stroke="#e0f2fe" strokeWidth="7" />
+                {ARC_REACTOR_COILS.map((deg) => (
+                  <g key={deg} transform={`rotate(${deg} 90 90)`}>
+                    <rect x="82.5" y="16" width="15" height="32" rx="2.5" fill="#1e293b" stroke="#64748b" strokeWidth="1.2" />
+                    <rect x="86" y="19" width="8" height="26" rx="1" fill="#334155" />
+                    <line x1="83.5" y1="26" x2="96.5" y2="26" stroke="#b45309" strokeWidth="1.6" strokeOpacity="0.7" />
+                    <line x1="83.5" y1="32" x2="96.5" y2="32" stroke="#d97706" strokeWidth="1.6" strokeOpacity="0.75" />
+                    <line x1="83.5" y1="38" x2="96.5" y2="38" stroke="#b45309" strokeWidth="1.6" strokeOpacity="0.7" />
+                    <circle cx="90" cy="13.5" r="2.2" fill="#94a3b8" />
+                  </g>
+                ))}
+                <circle cx="90" cy="90" r="39" fill="#0b1526" stroke="#64748b" strokeWidth="2.5" />
+                <circle cx="90" cy="90" r="32" fill="#082038" stroke="#0284c7" strokeWidth="1.5" />
+                <circle cx="90" cy="90" r="24" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="3" />
+                <circle cx="90" cy="90" r="17" fill="#bae6fd" />
+                <circle cx="90" cy="90" r="11" fill="#ffffff" />
+                <circle cx="90" cy="90" r="24" fill="none" stroke="#334155" strokeWidth="1.6" strokeDasharray="16 9" />
+              </svg>
+
+              <div
+                className="relative rounded-xl overflow-hidden bg-zinc-900 ring-2 ring-sky-400/60 shadow-xl shrink-0"
+                style={{ width: '60px', height: '90px', minWidth: '60px', minHeight: '90px', boxShadow: '0 0 22px rgba(56,189,248,0.35)' }}
+              >
+                {activeEasterEgg.poster ? (
+                  <img
+                    src={activeEasterEgg.poster}
+                    alt={activeEasterEgg.movieTitle}
+                    className="block w-full h-full object-cover"
+                    style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-red-800 to-sky-950">
+                    <Sparkles className="w-6 h-6 text-sky-300" />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-sky-500/15 text-sky-300 border border-sky-400/45">
+                <Sparkles className="w-3 h-3" />
+                Arc Reactor · Iron Man (2008)
+              </span>
+
+              <h2
+                className="text-2xl sm:text-3xl font-black tracking-tight text-sky-50 leading-tight"
+                style={{ textShadow: '0 0 22px rgba(56,189,248,0.5)' }}
+              >
+                C&apos;est là que tout a débuté.
+              </h2>
+
+              <p className="text-sm text-sky-100/85 leading-relaxed max-w-sm mx-auto">
+                Le grand studio a les scènes post-crédits, nous, nous avons les Easter Eggs sur les affiches.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setEasterEggReplayKey((k) => k + 1)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-sky-950/75 hover:bg-sky-900/70 border border-sky-500/45 text-sky-200 text-xs font-bold transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Rallumer
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveEasterEgg(null)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs font-black shadow-lg shadow-sky-950/70 transition"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EASTER EGG 8: GARDIENS DE LA GALAXIE (1) — CASSETTE AWESOME MIX VOL. 1 */}
+      {activeEasterEgg?.type === 'guardians-1' && (
+        <div
+          key={`gotg-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Gardiens de la Galaxie — Awesome Mix Vol. 1"
+          onClick={() => setActiveEasterEgg(null)}
+          className="fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex items-center justify-center p-4"
+          style={{
+            background: 'radial-gradient(circle at 22% 28%, rgba(234,88,12,0.34) 0%, transparent 45%), radial-gradient(circle at 78% 72%, rgba(168,85,247,0.34) 0%, transparent 48%), radial-gradient(circle at 50% 50%, rgba(15,10,36,0.92) 0%, #070412 85%)',
+          }}
+        >
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            {GOTG_STARS.map((st, idx) => (
+              <span
+                key={idx}
+                className="ee-anim absolute rounded-full bg-amber-100"
+                style={{
+                  left: st.left,
+                  top: st.top,
+                  width: `${st.size}px`,
+                  height: `${st.size}px`,
+                  boxShadow: '0 0 8px rgba(254,243,199,0.85)',
+                  animation: `gotgStarTwinkle ${st.dur} ease-in-out ${st.delay} infinite`,
+                }}
+              />
+            ))}
+          </div>
+
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            {[
+              { left: '16%', top: '70%', sym: '♪', color: '#fb923c', delay: '0s', dur: '4.6s' },
+              { left: '28%', top: '78%', sym: '♫', color: '#e879f9', delay: '1.1s', dur: '5.2s' },
+              { left: '72%', top: '74%', sym: '♪', color: '#fde047', delay: '0.6s', dur: '4.9s' },
+              { left: '84%', top: '66%', sym: '♫', color: '#38bdf8', delay: '1.8s', dur: '5.0s' },
+            ].map((nt, idx) => (
+              <span
+                key={idx}
+                className="ee-anim absolute text-2xl sm:text-3xl font-black select-none"
+                style={{
+                  left: nt.left,
+                  top: nt.top,
+                  color: nt.color,
+                  textShadow: `0 0 14px ${nt.color}`,
+                  animation: `gotgNoteFloat ${nt.dur} ease-in-out ${nt.delay} infinite`,
+                }}
+              >
+                {nt.sym}
+              </span>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Fermer"
+            className="fixed top-4 right-4 z-20 p-2.5 rounded-full bg-zinc-950/80 hover:bg-orange-950 border border-orange-400/40 text-orange-200 backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ee-anim relative z-10 w-full max-w-md rounded-3xl bg-zinc-950/88 backdrop-blur-xl border border-orange-500/45 p-6 sm:p-8 text-center space-y-5 my-auto"
+            style={{
+              boxShadow: '0 0 58px rgba(0,0,0,0.85), 0 0 36px rgba(249,115,22,0.22), 0 0 34px rgba(168,85,247,0.22)',
+              animation: 'mvCardEnter 0.65s 0.15s cubic-bezier(0.16, 1, 0.3, 1) both',
+            }}
+          >
+            <div className="mx-auto w-full max-w-[290px]">
+              <svg
+                viewBox="0 0 320 202"
+                className="w-full h-auto drop-shadow-2xl"
+                aria-label="Cassette Awesome Mix Vol. 1"
+              >
+                <rect x="6" y="6" width="308" height="190" rx="14" fill="#18181b" stroke="#52525b" strokeWidth="2.5" />
+                <rect x="13" y="13" width="294" height="176" rx="10" fill="#0f172a" stroke="#27272a" strokeWidth="1.5" />
+                <circle cx="24" cy="24" r="4" fill="#94a3b8" stroke="#334155" strokeWidth="1" />
+                <circle cx="296" cy="24" r="4" fill="#94a3b8" stroke="#334155" strokeWidth="1" />
+                <circle cx="24" cy="178" r="4" fill="#94a3b8" stroke="#334155" strokeWidth="1" />
+                <circle cx="296" cy="178" r="4" fill="#94a3b8" stroke="#334155" strokeWidth="1" />
+                <rect x="28" y="24" width="264" height="114" rx="7" fill="#fef3c7" stroke="#d97706" strokeWidth="1.5" />
+                <rect x="28" y="24" width="264" height="22" rx="6" fill="#ea580c" />
+                <rect x="28" y="42" width="264" height="6" fill="#dc2626" />
+                <rect x="28" y="48" width="264" height="5" fill="#f59e0b" />
+                <text
+                  x="160"
+                  y="39"
+                  textAnchor="middle"
+                  fill="#fef3c7"
+                  fontSize="12.5"
+                  fontWeight="900"
+                  letterSpacing="1.8"
+                  fontFamily="ui-sans-serif, system-ui, sans-serif"
+                >
+                  AWESOME MIX VOL. 1
+                </text>
+                <text x="42" y="69" fill="#9a3412" fontSize="10" fontWeight="900" fontFamily="ui-sans-serif, system-ui, sans-serif">
+                  A
+                </text>
+                <text x="278" y="69" textAnchor="end" fill="#78350f" fontSize="8" fontWeight="700" fontFamily="ui-sans-serif, system-ui, sans-serif">
+                  1974
+                </text>
+                <rect x="52" y="60" width="216" height="58" rx="9" fill="#09090b" stroke="#3f3f46" strokeWidth="2" />
+                <circle cx="102" cy="89" r="24" fill="#3b1d0f" />
+                <circle cx="218" cy="89" r="19" fill="#3b1d0f" />
+                <rect x="122" y="79" width="76" height="20" rx="2" fill="#18181b" stroke="#52525b" strokeWidth="1" />
+                <line x1="128" y1="84" x2="192" y2="84" stroke="#f59e0b" strokeWidth="1" strokeDasharray="3 4" opacity="0.65" />
+                <line x1="128" y1="94" x2="192" y2="94" stroke="#f59e0b" strokeWidth="1" strokeDasharray="3 4" opacity="0.45" />
+                <g className="ee-anim" style={{ transformOrigin: '102px 89px', animation: 'gotgReelSpin 4.2s linear infinite' }}>
+                  <circle cx="102" cy="89" r="14" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1.5" />
+                  <circle cx="102" cy="89" r="6" fill="#0f172a" />
+                  <rect x="100.5" y="76" width="3" height="5" fill="#0f172a" />
+                  <rect x="100.5" y="97" width="3" height="5" fill="#0f172a" />
+                  <rect x="89" y="87.5" width="5" height="3" fill="#0f172a" />
+                  <rect x="110" y="87.5" width="5" height="3" fill="#0f172a" />
+                </g>
+                <g className="ee-anim" style={{ transformOrigin: '218px 89px', animation: 'gotgReelSpin 4.2s linear infinite' }}>
+                  <circle cx="218" cy="89" r="14" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1.5" />
+                  <circle cx="218" cy="89" r="6" fill="#0f172a" />
+                  <rect x="216.5" y="76" width="3" height="5" fill="#0f172a" />
+                  <rect x="216.5" y="97" width="3" height="5" fill="#0f172a" />
+                  <rect x="205" y="87.5" width="5" height="3" fill="#0f172a" />
+                  <rect x="226" y="87.5" width="5" height="3" fill="#0f172a" />
+                </g>
+                <text
+                  x="160"
+                  y="132"
+                  textAnchor="middle"
+                  fill="#7c2d12"
+                  fontSize="8.5"
+                  fontWeight="800"
+                  letterSpacing="0.8"
+                  fontFamily="ui-sans-serif, system-ui, sans-serif"
+                >
+                  COME AND GET YOUR LOVE
+                </text>
+                <polygon points="62,196 76,152 244,152 258,196" fill="#09090b" stroke="#3f3f46" strokeWidth="2" />
+                <circle cx="104" cy="176" r="6" fill="#18181b" stroke="#52525b" strokeWidth="1.5" />
+                <circle cx="216" cy="176" r="6" fill="#18181b" stroke="#52525b" strokeWidth="1.5" />
+                <rect x="136" y="168" width="48" height="14" rx="3" fill="#18181b" stroke="#52525b" strokeWidth="1.2" />
+              </svg>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-orange-500/15 text-orange-300 border border-orange-400/45">
+                <span className="inline-flex items-end gap-0.5 h-3" aria-hidden="true">
+                  {[0, 0.15, 0.3, 0.1].map((d, i) => (
+                    <span
+                      key={i}
+                      className="ee-anim w-0.5 h-full bg-orange-400 rounded-full origin-bottom"
+                      style={{ animation: `gotgEqBounce ${0.6 + i * 0.12}s ease-in-out ${d}s infinite` }}
+                    />
+                  ))}
+                </span>
+                En lecture · Face A
+              </div>
+
+              <h2
+                className="text-2xl sm:text-3xl font-black tracking-tight text-amber-100 leading-snug"
+                style={{ textShadow: '0 0 22px rgba(249,115,22,0.5)' }}
+              >
+                « Come and get your love ! »
+              </h2>
+
+              <p className="text-sm text-orange-100/85 italic leading-relaxed max-w-sm mx-auto">
+                ♪ Hey! Come and get your love… ♪
+              </p>
+              <p className="text-[11px] font-semibold text-fuchsia-300/80 uppercase tracking-wider">
+                Redbone · 1974 — Gardiens de la Galaxie
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setEasterEggReplayKey((k) => k + 1)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-purple-950/75 hover:bg-purple-900/70 border border-purple-400/45 text-purple-200 text-xs font-bold transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Rembobiner
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveEasterEgg(null)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-zinc-950 text-xs font-black shadow-lg transition hover:brightness-110"
+                style={{ background: 'linear-gradient(135deg, #fb923c, #facc15)' }}
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EASTER EGG 9: CAPTAIN AMERICA: CIVIL WAR — SPLIT BLEU/ROUGE (MOITIÉ BOUCLIER / MOITIÉ ARC REACTOR) */}
+      {activeEasterEgg?.type === 'civil-war' && (
+        <div
+          key={`cw-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Captain America: Civil War — Bouclier vs Arc Reactor"
+          onClick={() => setActiveEasterEgg(null)}
+          className="fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex items-center justify-center p-4 bg-zinc-950"
+        >
+          <div
+            className="ee-anim pointer-events-none fixed inset-y-0 left-0 w-1/2 overflow-hidden"
+            aria-hidden="true"
+            style={{
+              background: 'linear-gradient(135deg, #061539 0%, #1d4ed8 58%, #0c2461 100%)',
+              animation: 'cwSlideLeft 0.55s cubic-bezier(0.16, 1, 0.3, 1) both',
+            }}
+          >
+            <svg
+              viewBox="0 0 200 400"
+              className="absolute right-0 top-1/2 -translate-y-1/2 h-[min(78vw,540px)] w-auto opacity-30"
+              aria-hidden="true"
+            >
+              <circle cx="200" cy="200" r="190" fill="#dc2626" />
+              <circle cx="200" cy="200" r="146" fill="#f8fafc" />
+              <circle cx="200" cy="200" r="102" fill="#dc2626" />
+              <circle cx="200" cy="200" r="62" fill="#1d4ed8" />
+              <polygon
+                points="200,142 214,183 257,183 222,208 235,249 200,224 165,249 178,208 143,183 186,183"
+                fill="#f8fafc"
+              />
+            </svg>
+          </div>
+
+          <div
+            className="ee-anim pointer-events-none fixed inset-y-0 right-0 w-1/2 overflow-hidden"
+            aria-hidden="true"
+            style={{
+              background: 'linear-gradient(225deg, #3b050b 0%, #b91c1c 56%, #5f0c14 100%)',
+              animation: 'cwSlideRight 0.55s cubic-bezier(0.16, 1, 0.3, 1) both',
+            }}
+          >
+            <svg
+              viewBox="200 0 200 400"
+              className="absolute left-0 top-1/2 -translate-y-1/2 h-[min(78vw,540px)] w-auto opacity-35"
+              aria-hidden="true"
+            >
+              <circle cx="200" cy="200" r="190" fill="#1e293b" stroke="#94a3b8" strokeWidth="4" />
+              <circle cx="200" cy="200" r="142" fill="none" stroke="#38bdf8" strokeWidth="36" />
+              <circle cx="200" cy="200" r="142" fill="none" stroke="#e0f2fe" strokeWidth="14" />
+              {ARC_REACTOR_COILS.map((deg) => (
+                <rect
+                  key={`cw-bg-coil-${deg}`}
+                  x="184"
+                  y="24"
+                  width="32"
+                  height="68"
+                  rx="4"
+                  fill="#0f172a"
+                  stroke="#64748b"
+                  strokeWidth="2"
+                  transform={`rotate(${deg} 200 200)`}
+                />
+              ))}
+              <circle cx="200" cy="200" r="88" fill="#0b1526" stroke="#64748b" strokeWidth="4" />
+              <circle cx="200" cy="200" r="56" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="6" />
+              <circle cx="200" cy="200" r="30" fill="#ffffff" />
+            </svg>
+          </div>
+
+          <div
+            className="ee-anim pointer-events-none fixed inset-y-0 left-1/2 -translate-x-1/2 w-[3px] z-10"
+            aria-hidden="true"
+            style={{
+              background: 'linear-gradient(180deg, transparent, #e0f2fe 20%, #ffffff 50%, #fecaca 80%, transparent)',
+              boxShadow: '0 0 18px rgba(255,255,255,0.9), -4px 0 22px rgba(59,130,246,0.75), 4px 0 22px rgba(239,68,68,0.75)',
+              animation: 'cwSeamFlash 0.65s ease-out both',
+            }}
+          />
+
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Fermer"
+            className="fixed top-4 right-4 z-30 p-2.5 rounded-full bg-zinc-950/80 hover:bg-zinc-900 border border-white/25 text-white backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ee-anim relative z-20 w-full max-w-md rounded-3xl p-[2px] shadow-2xl my-auto"
+            style={{
+              background: 'linear-gradient(90deg, #3b82f6 0%, #60a5fa 48%, #ffffff 50%, #f87171 52%, #ef4444 100%)',
+              animation: 'cwClashPop 0.6s 0.2s cubic-bezier(0.16, 1, 0.3, 1) both',
+            }}
+          >
+            <div className="rounded-[22px] bg-zinc-950/90 backdrop-blur-xl p-7 sm:p-8 text-center space-y-5">
+              <div className="flex items-center justify-center gap-4">
+                <svg viewBox="0 0 200 200" className="w-28 h-28 shrink-0 drop-shadow-2xl" aria-label="Moitié bouclier, moitié Arc Reactor">
+                  <defs>
+                    <clipPath id="cwLeftHalfClip">
+                      <rect x="0" y="0" width="100" height="200" />
+                    </clipPath>
+                    <clipPath id="cwRightHalfClip">
+                      <rect x="100" y="0" width="100" height="200" />
+                    </clipPath>
+                  </defs>
+                  <g clipPath="url(#cwLeftHalfClip)">
+                    <circle cx="100" cy="100" r="92" fill="#dc2626" stroke="#991b1b" strokeWidth="2" />
+                    <circle cx="100" cy="100" r="72" fill="#f8fafc" />
+                    <circle cx="100" cy="100" r="52" fill="#dc2626" />
+                    <circle cx="100" cy="100" r="32" fill="#1d4ed8" />
+                    <polygon
+                      points="100,70 107,91 129,91 111,104 118,125 100,112 82,125 89,104 71,91 93,91"
+                      fill="#f8fafc"
+                    />
+                  </g>
+                  <g clipPath="url(#cwRightHalfClip)">
+                    <circle cx="100" cy="100" r="92" fill="#1e293b" stroke="#94a3b8" strokeWidth="2.5" />
+                    <circle cx="100" cy="100" r="64" fill="none" stroke="#38bdf8" strokeWidth="18" />
+                    <circle cx="100" cy="100" r="64" fill="none" stroke="#e0f2fe" strokeWidth="7" />
+                    {ARC_REACTOR_COILS.map((deg) => (
+                      <g key={`cw-c-${deg}`} transform={`rotate(${deg} 100 100)`}>
+                        <rect x="92" y="12" width="16" height="36" rx="2.5" fill="#0f172a" stroke="#64748b" strokeWidth="1.3" />
+                        <line x1="93" y1="24" x2="107" y2="24" stroke="#d97706" strokeWidth="1.8" opacity="0.8" />
+                        <line x1="93" y1="33" x2="107" y2="33" stroke="#b45309" strokeWidth="1.8" opacity="0.8" />
+                      </g>
+                    ))}
+                    <circle cx="100" cy="100" r="42" fill="#0b1526" stroke="#64748b" strokeWidth="2.5" />
+                    <circle cx="100" cy="100" r="28" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="3.5" />
+                    <circle cx="100" cy="100" r="15" fill="#ffffff" />
+                  </g>
+                  <line x1="100" y1="4" x2="100" y2="196" stroke="#ffffff" strokeWidth="2.5" />
+                </svg>
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase border border-white/20 bg-white/5">
+                  <span className="text-blue-400">Team Cap</span>
+                  <span className="text-white/50">·</span>
+                  <span className="text-red-400">Team Iron Man</span>
+                </div>
+
+                <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-snug">
+                  <span className="text-blue-400">Divisés,</span>{' '}
+                  <span className="text-red-400">nous tombons.</span>
+                </h2>
+
+                <p className="text-sm text-zinc-300 leading-relaxed max-w-sm mx-auto">
+                  Bouclier en vibranium ou réacteur Arc — il va falloir choisir ton camp.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setEasterEggReplayKey((k) => k + 1)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-950/80 hover:bg-blue-900/75 border border-blue-500/45 text-blue-200 text-xs font-bold transition"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Rejouer le clash
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveEasterEgg(null)}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black shadow-lg shadow-red-950/70 transition"
+                >
+                  Fermer
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EASTER EGG 10: AVENGERS: INFINITY WAR — SNAP & DÉSINTÉGRATION EN POUSSIÈRE */}
+      {activeEasterEgg?.type === 'infinity-war' && (
+        <div
+          key={`iw-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Avengers: Infinity War — Le Snap"
+          onClick={() => setActiveEasterEgg(null)}
+          className="fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex flex-col items-center justify-center p-4"
+          style={{
+            background: 'radial-gradient(circle at 50% 38%, rgba(245,158,11,0.22) 0%, rgba(126,34,206,0.22) 38%, rgba(7,5,10,0.98) 80%)',
+          }}
+        >
+          <div
+            className="ee-anim pointer-events-none fixed inset-0 bg-amber-100 z-20"
+            aria-hidden="true"
+            style={{ animation: 'iwSnapFlash 2.4s ease-out both' }}
+          />
+
+          <div
+            className="ee-anim pointer-events-none fixed left-1/2 top-1/2 rounded-full border-amber-300 z-20"
+            aria-hidden="true"
+            style={{
+              width: '220px',
+              height: '220px',
+              borderStyle: 'solid',
+              boxShadow: '0 0 36px rgba(251,191,36,0.75)',
+              animation: 'iwSnapRing 1.1s 1.56s cubic-bezier(0.16, 1, 0.3, 1) both',
+            }}
+          />
+
+          <div
+            className="ee-anim pointer-events-none fixed left-1/2 top-1/2 z-30 text-4xl sm:text-5xl font-black tracking-widest uppercase text-amber-200 select-none"
+            aria-hidden="true"
+            style={{
+              textShadow: '0 0 28px rgba(245,158,11,0.95)',
+              animation: 'iwSnapWord 1.05s 1.52s ease-out both',
+            }}
+          >
+            CLAC !
+          </div>
+
+          <div className="pointer-events-none fixed inset-0 overflow-hidden z-20" aria-hidden="true">
+            {INFINITY_DUST_PARTICLES.map((pt, idx) => (
+              <span
+                key={idx}
+                className="ee-anim absolute rounded-sm"
+                style={{
+                  left: pt.left,
+                  top: pt.top,
+                  width: pt.size,
+                  height: pt.size,
+                  backgroundColor: pt.color,
+                  boxShadow: idx % 4 === 0 ? `0 0 8px ${pt.color}` : undefined,
+                  '--dx': pt.dx,
+                  '--dy': pt.dy,
+                  '--rot': pt.rot,
+                  animation: `iwDustBlow ${pt.dur} cubic-bezier(0.22, 1, 0.36, 1) ${pt.delay} both`,
+                }}
+              />
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Fermer"
+            className="fixed top-4 right-4 z-40 p-2.5 rounded-full bg-zinc-950/80 hover:bg-amber-950 border border-amber-500/40 text-amber-200 backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div className="relative z-10 w-full max-w-md flex items-center justify-center min-h-[290px]">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="ee-anim ee-iw-keep w-full rounded-3xl bg-zinc-950/88 backdrop-blur-xl border border-amber-500/45 p-7 sm:p-9 text-center space-y-5"
+              style={{
+                boxShadow: '0 0 56px rgba(0,0,0,0.85), 0 0 32px rgba(245,158,11,0.22)',
+                animation: 'iwDustCardFade 2.85s ease-in-out both',
+              }}
+            >
+              <div className="flex items-center justify-center gap-2.5" aria-hidden="true">
+                {INFINITY_STONES.map((st) => (
+                  <span
+                    key={st.label}
+                    className="w-3.5 h-3.5 rounded-full ring-2 ring-white/30"
+                    style={{ backgroundColor: st.color, boxShadow: `0 0 12px ${st.color}` }}
+                  />
+                ))}
+              </div>
+
+              <div className="space-y-2.5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-amber-500/15 text-amber-300 border border-amber-400/45">
+                  Avengers: Infinity War
+                </span>
+
+                <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-amber-50 leading-snug">
+                  « Je ne me sens pas très bien… »
+                </h2>
+
+                <p className="text-sm text-zinc-300 leading-relaxed max-w-sm mx-auto">
+                  Un claquement de doigts… et cet easter egg part en poussière.
+                </p>
+              </div>
+            </div>
+
+            <div
+              className="ee-anim pointer-events-none absolute inset-0 flex items-center justify-center"
+              aria-live="polite"
+              style={{ animation: 'iwAfterText 3.8s ease-out both' }}
+            >
+              <p className="text-sm font-semibold italic text-stone-400 tracking-wide">
+                …effacé en poussière.
+              </p>
+            </div>
+          </div>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative z-30 flex flex-wrap items-center justify-center gap-2.5 mt-4"
+          >
+            <button
+              type="button"
+              onClick={() => setEasterEggReplayKey((k) => k + 1)}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-950/85 hover:bg-emerald-900/80 border border-emerald-500/50 text-emerald-200 text-xs font-bold transition shadow-lg"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Remonter le temps
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveEasterEgg(null)}
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black shadow-lg transition"
+            >
+              Fermer
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* EASTER EGG 11: THE FANTASTIC FOUR: FIRST STEPS — H.E.R.B.I.E. BLEU & BLANC RÉTRO-FUTURISTE */}
+      {activeEasterEgg?.type === 'fantastic-four' && (
+        <div
+          key={`f4-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Les 4 Fantastiques — H.E.R.B.I.E."
+          onClick={() => setActiveEasterEgg(null)}
+          className="ee-anim fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex items-center justify-center p-4"
+          style={{
+            background: 'radial-gradient(circle at 50% 35%, #ffffff 0%, #e0f2fe 46%, #38bdf8 86%, #0284c7 100%)',
+            animation: 'swFadeIn 0.5s ease-out both',
+          }}
+        >
+          <div className="pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
+            <svg
+              viewBox="0 0 600 600"
+              className="ee-anim w-[min(98vw,700px)] h-[min(98vw,700px)]"
+              style={{ opacity: 0.42, animation: 'imHudSpin 50s linear infinite' }}
+            >
+              <ellipse cx="300" cy="300" rx="260" ry="96" fill="none" stroke="#0284c7" strokeWidth="2" transform="rotate(-24 300 300)" />
+              <ellipse cx="300" cy="300" rx="260" ry="96" fill="none" stroke="#ffffff" strokeWidth="2.5" transform="rotate(36 300 300)" />
+              <ellipse cx="300" cy="300" rx="260" ry="96" fill="none" stroke="#0369a1" strokeWidth="1.5" strokeDasharray="8 8" transform="rotate(96 300 300)" />
+              <circle cx="300" cy="300" r="215" fill="none" stroke="#ffffff" strokeWidth="2" strokeDasharray="16 14" />
+            </svg>
+          </div>
+
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            {F4_STARBURSTS.map((sb, idx) => (
+              <svg
+                key={idx}
+                viewBox="0 0 40 40"
+                className="ee-anim absolute"
+                style={{
+                  left: sb.left,
+                  top: sb.top,
+                  width: `${sb.size}px`,
+                  height: `${sb.size}px`,
+                  animation: `f4StarPulse 3.2s ease-in-out ${sb.delay} infinite`,
+                }}
+              >
+                <path
+                  d="M20 2 L23.5 16.5 L38 20 L23.5 23.5 L20 38 L16.5 23.5 L2 20 L16.5 16.5 Z"
+                  fill={idx % 2 === 0 ? '#ffffff' : '#0284c7'}
+                  opacity="0.85"
+                />
+              </svg>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Fermer"
+            className="fixed top-4 right-4 z-20 p-2.5 rounded-full bg-white/90 hover:bg-sky-50 border border-sky-500/40 text-sky-900 shadow-lg backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ee-anim relative z-10 w-full max-w-md rounded-3xl bg-white/95 backdrop-blur-xl p-7 sm:p-9 text-center space-y-5 my-auto"
+            style={{
+              border: '3px solid #0284c7',
+              boxShadow: '0 22px 58px rgba(2,132,199,0.28), 0 0 0 5px rgba(255,255,255,0.75)',
+              animation: 'mvCardEnter 0.6s 0.12s cubic-bezier(0.16, 1, 0.3, 1) both',
+            }}
+          >
+            <div className="flex items-center justify-center gap-4">
+              <svg
+                viewBox="0 0 140 140"
+                className="ee-anim w-28 h-28 shrink-0"
+                aria-label="H.E.R.B.I.E."
+                style={{
+                  filter: 'drop-shadow(0 12px 18px rgba(2,132,199,0.28))',
+                  animation: 'f4Hover 2.8s ease-in-out infinite',
+                }}
+              >
+                <line x1="70" y1="32" x2="70" y2="14" stroke="#0369a1" strokeWidth="3.5" strokeLinecap="round" />
+                <circle
+                  cx="70"
+                  cy="11"
+                  r="6"
+                  fill="#38bdf8"
+                  stroke="#0369a1"
+                  strokeWidth="2"
+                  className="ee-anim"
+                  style={{ animation: 'f4AntennaBlink 1.8s ease-in-out infinite' }}
+                />
+                <rect x="14" y="54" width="12" height="24" rx="5" fill="#0284c7" stroke="#0369a1" strokeWidth="2" />
+                <rect x="114" y="54" width="12" height="24" rx="5" fill="#0284c7" stroke="#0369a1" strokeWidth="2" />
+                <rect x="24" y="32" width="92" height="66" rx="18" fill="#f8fafc" stroke="#0284c7" strokeWidth="4" />
+                <rect x="34" y="42" width="72" height="46" rx="10" fill="#0c4a6e" stroke="#0369a1" strokeWidth="2" />
+                <g className="ee-anim" style={{ transformOrigin: '70px 60px', animation: 'f4EyeBlink 4s ease-in-out infinite' }}>
+                  <circle cx="53" cy="60" r="7.5" fill="#38bdf8" />
+                  <circle cx="51" cy="57.5" r="2.2" fill="#ffffff" />
+                  <circle cx="87" cy="60" r="7.5" fill="#38bdf8" />
+                  <circle cx="85" cy="57.5" r="2.2" fill="#ffffff" />
+                </g>
+                {[54, 62, 70, 78, 86].map((cx, i) => (
+                  <rect
+                    key={cx}
+                    x={cx - 2}
+                    y="73"
+                    width="4"
+                    height="9"
+                    rx="2"
+                    fill="#7dd3fc"
+                    className="ee-anim"
+                    style={{
+                      transformOrigin: `${cx}px 77.5px`,
+                      animation: `f4BeepBar ${0.48 + (i % 3) * 0.14}s ease-in-out ${i * 0.08}s infinite`,
+                    }}
+                  />
+                ))}
+                <rect x="58" y="98" width="24" height="7" rx="2" fill="#94a3b8" stroke="#0369a1" strokeWidth="1.5" />
+                <rect x="40" y="105" width="60" height="26" rx="10" fill="#0284c7" stroke="#0369a1" strokeWidth="3" />
+                <circle cx="70" cy="118" r="9.5" fill="#ffffff" />
+                <text
+                  x="70"
+                  y="122.5"
+                  textAnchor="middle"
+                  fill="#0284c7"
+                  fontSize="13"
+                  fontWeight="900"
+                  fontFamily="ui-sans-serif, system-ui, sans-serif"
+                >
+                  4
+                </text>
+              </svg>
+
+              <div
+                className="relative rounded-xl overflow-hidden bg-sky-100 ring-2 ring-sky-500/70 shadow-lg shrink-0"
+                style={{ width: '60px', height: '90px', minWidth: '60px', minHeight: '90px' }}
+              >
+                {activeEasterEgg.poster ? (
+                  <img
+                    src={activeEasterEgg.poster}
+                    alt={activeEasterEgg.movieTitle}
+                    className="block w-full h-full object-cover"
+                    style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-sky-500 to-blue-700 text-white text-3xl font-black">
+                    4
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-sky-100 text-sky-800 border border-sky-400/60">
+                H.E.R.B.I.E. · 4 Fantastiques
+              </span>
+
+              <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-sky-700 leading-tight">
+                Beep beep boop !
+              </h2>
+
+              <p className="text-sm text-sky-900/80 font-medium leading-relaxed max-w-sm mx-auto">
+                Bip-boup… bienvenue au Baxter Building ! Tout est prêt pour le rétro-futur.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setEasterEggReplayKey((k) => k + 1)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-500/45 text-sky-800 text-xs font-bold transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Beep encore
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveEasterEgg(null)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-black shadow-lg shadow-sky-600/30 transition"
+              >
+                Fermer
+              </button>
             </div>
           </div>
         </div>
