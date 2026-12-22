@@ -1577,13 +1577,6 @@ export default function App() {
         ...franchises.map((f) => ({ value: `fr-${f}`, label: f })),
       ];
     }
-    if (catalogCategory === 'upcoming') {
-      return [
-        { value: 'all', label: 'Tous les univers' },
-        { value: 'uni-mcu', label: 'MCU (Phase 6)' },
-        { value: 'uni-non-mcu', label: 'Hors-MCU (Spider-Verse)' },
-      ];
-    }
     return [
       { value: 'all', label: 'Tout univers / type' },
       { value: 'uni-mcu', label: 'MCU complet (Films + Séries)' },
@@ -1617,13 +1610,17 @@ export default function App() {
       }
       return seen.size;
     };
+    const upcomingMcuMovies = UPCOMING_TITLES.filter((m) => m.category === 'mcu-movie');
+    const upcomingNonMcuMovies = UPCOMING_TITLES.filter((m) => m.category === 'non-mcu-movie');
     return {
-      'mcu-movie': countUnique(MCU_MOVIES),
+      'mcu-movie': countUnique([...MCU_MOVIES, ...upcomingMcuMovies]),
       'mcu-series': countUnique(MCU_SERIES_SEASONS),
-      'non-mcu-movie': countUnique(NON_MCU_MOVIES),
+      'non-mcu-movie': countUnique([...NON_MCU_MOVIES, ...upcomingNonMcuMovies]),
       'non-mcu-series': countUnique(NON_MCU_SERIES_SEASONS),
-      'all': countUnique(ALL_TITLES),
-      'upcoming': UPCOMING_TITLES.length,
+      'all': countUnique([...ALL_TITLES, ...UPCOMING_TITLES]),
+      'upcoming-mcu-movie': upcomingMcuMovies.length,
+      'upcoming-non-mcu-movie': upcomingNonMcuMovies.length,
+      'upcoming-all': UPCOMING_TITLES.length,
     };
   }, []);
 
@@ -1678,17 +1675,18 @@ export default function App() {
     };
   }
 
-  // Filtered, grouped (series folders) & sorted Catalogue cards
+  // Filtered, grouped (series folders) & sorted Catalogue cards (includes 2027 upcoming titles inside their respective tabs)
   const catalogCards = useMemo(() => {
     const base = getItemsByScope(catalogCategory);
-    const matchingItems = base.filter((m) => {
+    const matchesCommonFilters = (m) => {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchTitle = m.title.toLowerCase().includes(q);
         const matchSeries = (m.seriesTitle || '').toLowerCase().includes(q);
         const matchFranchise = (m.franchise || '').toLowerCase().includes(q);
         const matchYear = String(m.year).includes(q);
-        if (!matchTitle && !matchSeries && !matchFranchise && !matchYear) return false;
+        const matchSoon = m.upcoming && ('prochainement'.includes(q) || 'bientot'.includes(q) || 'bientôt'.includes(q) || 'hype'.includes(q));
+        if (!matchTitle && !matchSeries && !matchFranchise && !matchYear && !matchSoon) return false;
       }
       if (subFilter !== 'all') {
         if (subFilter.startsWith('phase-')) {
@@ -1706,78 +1704,130 @@ export default function App() {
         }
       }
       return true;
-    });
+    };
 
+    const matchingItems = base.filter(matchesCommonFilters);
     const seenKeys = new Set();
     const cards = [];
 
-    for (const item of matchingItems) {
-      const isMultiSeries =
-        item.seriesId && !item.isSpecial && (allSeasonsBySeriesId[item.seriesId]?.length || 0) > 1;
+    if (statusFilter !== 'upcoming') {
+      for (const item of matchingItems) {
+        const isMultiSeries =
+          item.seriesId && !item.isSpecial && (allSeasonsBySeriesId[item.seriesId]?.length || 0) > 1;
 
-      if (isMultiSeries) {
-        const key = `series:${item.seriesId}`;
-        if (seenKeys.has(key)) continue;
-        seenKeys.add(key);
+        if (isMultiSeries) {
+          const key = `series:${item.seriesId}`;
+          if (seenKeys.has(key)) continue;
+          seenKeys.add(key);
 
-        const seasons = allSeasonsBySeriesId[item.seriesId];
-        const metrics = computeSeriesFolderMetrics(seasons);
+          const seasons = allSeasonsBySeriesId[item.seriesId];
+          const metrics = computeSeriesFolderMetrics(seasons);
 
-        if (statusFilter === 'seen' && metrics.seenCount === 0) continue;
-        if (statusFilter === 'unseen' && metrics.seenCount === metrics.totalCount) continue;
-        if (statusFilter === 'rewatched' && !metrics.hasRewatch) continue;
+          if (statusFilter === 'seen' && metrics.seenCount === 0) continue;
+          if (statusFilter === 'unseen' && metrics.seenCount === metrics.totalCount) continue;
+          if (statusFilter === 'rewatched' && !metrics.hasRewatch) continue;
 
-        cards.push({
-          key,
-          isSeriesFolder: true,
-          seriesId: item.seriesId,
-          title: item.seriesTitle || item.title,
-          franchise: item.franchise,
-          category: item.category,
-          type: 'series',
-          gradient: seasons[0].gradient,
-          coverItem: seasons[0],
-          seasons,
-          ...metrics,
-        });
-      } else {
-        const vList = activeViewingsMap[item.id] || [];
-        if (statusFilter === 'seen' && vList.length === 0) continue;
-        if (statusFilter === 'unseen' && vList.length > 0) continue;
-        if (statusFilter === 'rewatched' && vList.length < 2) continue;
+          cards.push({
+            key,
+            isSeriesFolder: true,
+            isUpcoming: false,
+            seriesId: item.seriesId,
+            title: item.seriesTitle || item.title,
+            franchise: item.franchise,
+            category: item.category,
+            type: 'series',
+            gradient: seasons[0].gradient,
+            coverItem: seasons[0],
+            seasons,
+            ...metrics,
+          });
+        } else {
+          const vList = activeViewingsMap[item.id] || [];
+          if (statusFilter === 'seen' && vList.length === 0) continue;
+          if (statusFilter === 'unseen' && vList.length > 0) continue;
+          if (statusFilter === 'rewatched' && vList.length < 2) continue;
 
-        const avg = getMovieAverage(vList);
-        const gAvgObj = groupAveragesByMovie[item.id];
-        const cleanTitle =
-          !item.isSpecial && item.type === 'series' && item.seriesTitle
-            ? item.seriesTitle
-            : item.title;
+          const avg = getMovieAverage(vList);
+          const gAvgObj = groupAveragesByMovie[item.id];
+          const cleanTitle =
+            !item.isSpecial && item.type === 'series' && item.seriesTitle
+              ? item.seriesTitle
+              : item.title;
 
-        cards.push({
-          key: item.id,
+          cards.push({
+            key: item.id,
+            isSeriesFolder: false,
+            isUpcoming: false,
+            movie: item,
+            title: cleanTitle,
+            franchise: item.franchise,
+            category: item.category,
+            type: item.type,
+            gradient: item.gradient,
+            coverItem: item,
+            avg,
+            groupAvg: gAvgObj ? gAvgObj.avg : null,
+            totalViewings: vList.length,
+            minYear: item.year,
+            maxYear: item.year,
+            yearLabel: String(item.year),
+          });
+        }
+      }
+    }
+
+    // Add 2027 upcoming titles inline inside their respective tabs (Films MCU / Films Hors-MCU / Tout)
+    if (
+      (catalogCategory === 'mcu-movie' || catalogCategory === 'non-mcu-movie' || catalogCategory === 'all') &&
+      (statusFilter === 'all' || statusFilter === 'upcoming')
+    ) {
+      const afterIdMap = {
+        'spiderverse-3': 'spiderverse-2',
+        'avengers-6': 'avengers-5',
+      };
+
+      const matchingUpcoming = UPCOMING_TITLES.filter((m) => {
+        if (catalogCategory === 'mcu-movie' && m.category !== 'mcu-movie') return false;
+        if (catalogCategory === 'non-mcu-movie' && m.category !== 'non-mcu-movie') return false;
+        return matchesCommonFilters(m);
+      });
+
+      for (const up of matchingUpcoming) {
+        const upCard = {
+          key: up.id,
           isSeriesFolder: false,
-          movie: item,
-          title: cleanTitle,
-          franchise: item.franchise,
-          category: item.category,
-          type: item.type,
-          gradient: item.gradient,
-          coverItem: item,
-          avg,
-          groupAvg: gAvgObj ? gAvgObj.avg : null,
-          totalViewings: vList.length,
-          minYear: item.year,
-          maxYear: item.year,
-          yearLabel: String(item.year),
-        });
+          isUpcoming: true,
+          movie: up,
+          title: up.title,
+          franchise: up.franchise,
+          category: up.category,
+          type: up.type,
+          gradient: up.gradient,
+          coverItem: up,
+          avg: null,
+          groupAvg: null,
+          totalViewings: 0,
+          minYear: up.year,
+          maxYear: up.year,
+          yearLabel: String(up.year),
+        };
+        const anchorId = afterIdMap[up.id];
+        const anchorIdx = anchorId ? cards.findIndex((c) => c.key === anchorId) : -1;
+        if (anchorIdx !== -1) {
+          cards.splice(anchorIdx + 1, 0, upCard);
+        } else {
+          cards.push(upCard);
+        }
       }
     }
 
     return cards.sort((a, b) => {
       if (sortBy === 'rating-desc') {
+        if (a.isUpcoming !== b.isUpcoming) return a.isUpcoming ? 1 : -1;
         return (b.avg ?? -1) - (a.avg ?? -1);
       }
       if (sortBy === 'views-desc') {
+        if (a.isUpcoming !== b.isUpcoming) return a.isUpcoming ? 1 : -1;
         return b.totalViewings - a.totalViewings;
       }
       if (sortBy === 'year-desc') return b.maxYear - a.maxYear;
@@ -1785,66 +1835,6 @@ export default function App() {
       return 0;
     });
   }, [catalogCategory, searchQuery, subFilter, statusFilter, sortBy, activeViewingsMap, groupAveragesByMovie, allSeasonsBySeriesId]);
-
-  // Filtered & sorted Upcoming (2027) titles — hype only, no ratings/viewings
-  const upcomingCatalogItems = useMemo(() => {
-    if (
-      catalogCategory !== 'upcoming' &&
-      catalogCategory !== 'mcu-movie' &&
-      catalogCategory !== 'non-mcu-movie' &&
-      catalogCategory !== 'all'
-    ) {
-      return [];
-    }
-    if (catalogCategory !== 'upcoming' && (statusFilter === 'seen' || statusFilter === 'rewatched')) {
-      return [];
-    }
-
-    return UPCOMING_TITLES.filter((m) => {
-      if (catalogCategory === 'mcu-movie' && m.category !== 'mcu-movie') return false;
-      if (catalogCategory === 'non-mcu-movie' && m.category !== 'non-mcu-movie') return false;
-
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchTitle = m.title.toLowerCase().includes(q);
-        const matchFranchise = (m.franchise || '').toLowerCase().includes(q);
-        const matchYear = String(m.year).includes(q);
-        const matchSoon = 'prochainement'.includes(q) || 'hype'.includes(q);
-        if (!matchTitle && !matchFranchise && !matchYear && !matchSoon) return false;
-      }
-
-      if (subFilter !== 'all') {
-        if (subFilter.startsWith('phase-')) {
-          if (String(m.phase) !== subFilter.replace('phase-', '')) return false;
-        } else if (subFilter.startsWith('saga-')) {
-          if (m.saga !== subFilter.replace('saga-', '')) return false;
-        } else if (subFilter.startsWith('fr-')) {
-          if (m.franchise !== subFilter.replace('fr-', '')) return false;
-        } else if (subFilter.startsWith('uni-')) {
-          if (m.universe !== subFilter.replace('uni-', '')) return false;
-        } else if (subFilter === 'type-series') {
-          return false;
-        }
-      }
-
-      if (catalogCategory === 'upcoming') {
-        const hasHype = activeHypeMap[m.id] !== undefined && activeHypeMap[m.id] !== null;
-        if (statusFilter === 'hyped' && !hasHype) return false;
-        if (statusFilter === 'no-hype' && hasHype) return false;
-      }
-
-      return true;
-    }).sort((a, b) => {
-      if (sortBy === 'rating-desc' || sortBy === 'hype-desc') {
-        const ha = activeHypeMap[a.id]?.level ?? -1;
-        const hb = activeHypeMap[b.id]?.level ?? -1;
-        return hb - ha;
-      }
-      if (sortBy === 'year-desc') return b.year - a.year;
-      if (sortBy === 'year-asc') return a.year - b.year;
-      return 0;
-    });
-  }, [catalogCategory, searchQuery, subFilter, statusFilter, sortBy, activeHypeMap]);
 
   // Ranked items for Classement Top
   const rankedMovies = useMemo(() => {
@@ -3089,47 +3079,38 @@ export default function App() {
             {/* Category Pills */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               {[
-                { id: 'mcu-movie', label: 'Films MCU', count: categoryCardCounts['mcu-movie'], title: `${MCU_MOVIES.length} films MCU`, icon: Film },
+                { id: 'mcu-movie', label: 'Films MCU', count: categoryCardCounts['mcu-movie'], title: `${MCU_MOVIES.length} films MCU sortis + ${categoryCardCounts['upcoming-mcu-movie']} à venir (2027)`, icon: Film },
                 { id: 'mcu-series', label: 'Séries MCU', count: categoryCardCounts['mcu-series'], title: `${categoryCardCounts['mcu-series']} séries/spéciaux (${MCU_SERIES_SEASONS.length} saisons/spéciaux)`, icon: Tv },
-                { id: 'non-mcu-movie', label: 'Films Hors-MCU', count: categoryCardCounts['non-mcu-movie'], title: `${NON_MCU_MOVIES.length} films Hors-MCU`, icon: Film },
+                { id: 'non-mcu-movie', label: 'Films Hors-MCU', count: categoryCardCounts['non-mcu-movie'], title: `${NON_MCU_MOVIES.length} films Hors-MCU sortis + ${categoryCardCounts['upcoming-non-mcu-movie']} à venir (2027)`, icon: Film },
                 { id: 'non-mcu-series', label: 'Séries Hors-MCU', count: categoryCardCounts['non-mcu-series'], title: `${categoryCardCounts['non-mcu-series']} séries (${NON_MCU_SERIES_SEASONS.length} saisons)`, icon: Tv },
-                { id: 'all', label: 'Tout', count: categoryCardCounts['all'], title: `${categoryCardCounts['all']} cartes (${ALL_TITLES.length} films/saisons)`, icon: Layers },
-                { id: 'upcoming', label: 'Prochainement', count: categoryCardCounts['upcoming'], title: `${UPCOMING_TITLES.length} films à venir (2027) — hype seulement`, icon: Flame },
+                { id: 'all', label: 'Tout', count: categoryCardCounts['all'], title: `${categoryCardCounts['all']} cartes (${ALL_TITLES.length} sortis + ${categoryCardCounts['upcoming-all']} à venir)`, icon: Layers },
               ].map((cat) => {
                 const Icon = cat.icon;
                 const active = catalogCategory === cat.id;
-                const isUpcomingPill = cat.id === 'upcoming';
                 return (
                   <button
                     key={cat.id}
                     title={cat.title}
                     onClick={() => {
-                      const wasUpcoming = catalogCategory === 'upcoming';
                       setCatalogCategory(cat.id);
-                      if (cat.id === 'upcoming' || wasUpcoming) {
+                      if (
+                        statusFilter === 'upcoming' &&
+                        cat.id !== 'mcu-movie' &&
+                        cat.id !== 'non-mcu-movie' &&
+                        cat.id !== 'all'
+                      ) {
                         setStatusFilter('all');
-                        setSortBy('release');
                       }
                     }}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
                       active
-                        ? isUpcomingPill
-                          ? 'bg-amber-400 text-zinc-950 border-amber-400'
-                          : 'bg-zinc-100 text-zinc-950 border-zinc-100'
-                        : isUpcomingPill
-                        ? 'bg-amber-950/35 text-amber-300 border-amber-700/50 hover:border-amber-500/70 hover:bg-amber-950/60'
+                        ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
                         : 'bg-zinc-900/70 text-zinc-300 border-zinc-800 hover:border-zinc-700 hover:bg-zinc-800'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
                     {cat.label}
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                      active
-                        ? 'bg-zinc-950/15 text-zinc-900'
-                        : isUpcomingPill
-                        ? 'bg-amber-500/20 text-amber-200'
-                        : 'bg-zinc-800 text-zinc-400'
-                    }`}>
+                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${active ? 'bg-zinc-950/15 text-zinc-900' : 'bg-zinc-800 text-zinc-400'}`}>
                       {cat.count}
                     </span>
                   </button>
@@ -3167,19 +3148,12 @@ export default function App() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-xs font-medium focus:outline-none focus:border-red-500"
               >
-                {catalogCategory === 'upcoming' ? (
-                  <>
-                    <option value="all">Tous les titres</option>
-                    <option value="hyped">Avec hype définie</option>
-                    <option value="no-hype">Sans hype encore</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="all">Tous les statuts</option>
-                    <option value="seen">Vus</option>
-                    <option value="unseen">Pas encore vus</option>
-                    <option value="rewatched">Revus (2+ fois)</option>
-                  </>
+                <option value="all">Tous les statuts</option>
+                <option value="seen">Vus</option>
+                <option value="unseen">Pas encore vus</option>
+                <option value="rewatched">Revus (2+ fois)</option>
+                {(catalogCategory === 'mcu-movie' || catalogCategory === 'non-mcu-movie' || catalogCategory === 'all') && (
+                  <option value="upcoming">Prochainement (2027)</option>
                 )}
               </select>
 
@@ -3188,44 +3162,15 @@ export default function App() {
                 onChange={(e) => setSortBy(e.target.value)}
                 className="px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-xs font-medium focus:outline-none focus:border-red-500"
               >
-                {catalogCategory === 'upcoming' ? (
-                  <>
-                    <option value="release">Ordre du catalogue</option>
-                    <option value="hype-desc">Plus grosse hype</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="release">Ordre du catalogue</option>
-                    <option value="rating-desc">Meilleure moyenne</option>
-                    <option value="views-desc">Plus revus</option>
-                    <option value="year-desc">Plus récents</option>
-                    <option value="year-asc">Plus anciens</option>
-                  </>
-                )}
+                <option value="release">Ordre du catalogue</option>
+                <option value="rating-desc">Meilleure moyenne</option>
+                <option value="views-desc">Plus revus</option>
+                <option value="year-desc">Plus récents</option>
+                <option value="year-asc">Plus anciens</option>
               </select>
             </div>
 
-            {catalogCategory === 'upcoming' && (
-              <div className="bg-amber-950/35 border border-amber-700/45 rounded-xl px-4 py-3 flex items-start gap-2.5 text-xs text-amber-200">
-                <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <span>
-                  <strong className="text-amber-300">Sorties prévues en 2027 :</strong> ces films ne sont pas encore sortis et ne peuvent pas être notés. Clique sur un titre pour indiquer ton <strong>niveau de hype sur 10</strong> et noter ce que tu attends !
-                </span>
-              </div>
-            )}
-
-            {catalogCategory === 'upcoming' ? (
-              upcomingCatalogItems.length === 0 ? (
-                <div className="text-center py-14 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
-                  <Clock className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
-                  <p className="text-sm text-zinc-300 font-semibold">Aucun titre à venir ne correspond à ces filtres.</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 pt-1">
-                  {upcomingCatalogItems.map((item) => renderUpcomingCard(item))}
-                </div>
-              )
-            ) : catalogCards.length === 0 && upcomingCatalogItems.length === 0 ? (
+            {catalogCards.length === 0 ? (
               <div className="text-center py-14 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
                 <Search className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
                 <p className="text-sm text-zinc-300 font-semibold">Aucun titre ne correspond à ces filtres.</p>
@@ -3233,6 +3178,10 @@ export default function App() {
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 pt-1">
                 {catalogCards.map((card) => {
+                  if (card.isUpcoming) {
+                    return renderUpcomingCard(card.movie);
+                  }
+
                   const poster = getPosterForMovie(card.coverItem);
                   const isSeries = card.type !== 'movie';
                   const shortFr = SHORT_FRANCHISE[card.franchise] || card.franchise;
@@ -3395,26 +3344,6 @@ export default function App() {
               </div>
             )}
 
-            {catalogCategory !== 'upcoming' && upcomingCatalogItems.length > 0 && (
-              <div className="pt-4 space-y-3 border-t border-zinc-800/80">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-black flex items-center gap-2 text-amber-300">
-                    <Clock className="w-4 h-4 text-amber-400" />
-                    Prochainement (2027)
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-500/35">
-                      {upcomingCatalogItems.length}
-                    </span>
-                  </h3>
-                  <span className="text-[11px] text-zinc-400">
-                    Pas encore sortis · niveau de hype /10 uniquement
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                  {upcomingCatalogItems.map((item) => renderUpcomingCard(item))}
-                </div>
-              </div>
-            )}
           </div>
         )}
 
