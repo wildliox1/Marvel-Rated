@@ -840,6 +840,7 @@ export default function App() {
   const [watchlist, setWatchlist] = useState([]); // ordered array of item IDs (private per user)
   const [groupCode, setGroupCode] = useState(''); // currently active group
   const [groupCodes, setGroupCodes] = useState([]); // all joined/created groups
+  const [openedGroupCode, setOpenedGroupCode] = useState(null); // group opened in Amis & Groupe view
 
   // Group data (from Firestore)
   const [groupsByCode, setGroupsByCode] = useState({}); // { [code]: groupDocData }
@@ -1046,12 +1047,17 @@ export default function App() {
           setSelectedSeriesId(null);
         } else if (showAuthModal) {
           setShowAuthModal(false);
+        } else if (activeTab === 'amis' && openedGroupCode) {
+          setOpenedGroupCode(null);
+          setConfirmingKickId(null);
+          setConfirmingLeaveCode(null);
+          if (editingGroupCode) cancelEditGroupName();
         }
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showGuideFullscreen, showInstallModal, selectedUpcomingId, selectedMovieId, selectedSeriesId, showAuthModal]);
+  }, [showGuideFullscreen, showInstallModal, selectedUpcomingId, selectedMovieId, selectedSeriesId, showAuthModal, activeTab, openedGroupCode, editingGroupCode]);
 
   useEffect(() => {
     return () => {
@@ -1260,6 +1266,7 @@ export default function App() {
               setGroupCode((curr) => (curr === code ? next[0] || '' : curr));
               return next;
             });
+            setOpenedGroupCode((curr) => (curr === code ? null : curr));
             setViewingFriendId(null);
             setGroupError(`Tu as été retiré du groupe « ${data.name || code} » par le chef.`);
           }
@@ -1534,6 +1541,7 @@ export default function App() {
     await signOut(auth);
     setGroupCode('');
     setGroupCodes([]);
+    setOpenedGroupCode(null);
     setGroupsByCode({});
     setGroupMembers([]);
     setViewingFriendId(null);
@@ -3176,6 +3184,7 @@ export default function App() {
       return next;
     });
     setConfirmingLeaveCode(null);
+    setOpenedGroupCode((curr) => (curr === targetCode ? null : curr));
     if (editingGroupCode === targetCode) {
       cancelEditGroupName();
     }
@@ -3298,7 +3307,10 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setActiveTab('amis')}
+                  onClick={() => {
+                    setOpenedGroupCode(null);
+                    setActiveTab('amis');
+                  }}
                   title="Mon profil & mes groupes"
                   className="inline-flex items-center gap-1.5 text-xs pl-1.5 pr-2.5 py-1 rounded-lg border bg-emerald-950/50 border-emerald-800/60 hover:border-emerald-600/70 text-emerald-300 transition"
                 >
@@ -3345,7 +3357,10 @@ export default function App() {
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  if (tab.id === 'amis') setOpenedGroupCode(null);
+                  setActiveTab(tab.id);
+                }}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
                   active
                     ? 'bg-red-600/15 text-red-400 border border-red-600/40'
@@ -5017,7 +5032,10 @@ export default function App() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setActiveTab('amis')}
+                            onClick={() => {
+                              setOpenedGroupCode(null);
+                              setActiveTab('amis');
+                            }}
                             className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition"
                           >
                             Gérer
@@ -5031,7 +5049,10 @@ export default function App() {
                           Pour voir les stats d'un autre groupe, aller dans{' '}
                           <button
                             type="button"
-                            onClick={() => setActiveTab('amis')}
+                            onClick={() => {
+                              setOpenedGroupCode(null);
+                              setActiveTab('amis');
+                            }}
                             className="font-bold text-indigo-300 hover:text-white underline transition"
                           >
                             « Amis &amp; Groupe »
@@ -5052,6 +5073,7 @@ export default function App() {
                                 type="button"
                                 onClick={() => {
                                   setGroupCode(code);
+                                  setOpenedGroupCode(null);
                                   setViewingFriendId(null);
                                   setDuelMemberA('');
                                   setDuelMemberB('');
@@ -5940,8 +5962,334 @@ export default function App() {
                   </button>
                 </div>
               </div>
-            ) : (
-              <>
+            ) : (() => {
+              const showOpenedGroup = Boolean(
+                openedGroupCode &&
+                groupCodes.includes(openedGroupCode) &&
+                openedGroupCode === groupCode
+              );
+
+              if (showOpenedGroup) {
+                const copiedOpened = copiedCodeFor === openedGroupCode;
+                return (
+                  <div className="space-y-6">
+                    {/* Opened Group Header */}
+                    <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenedGroupCode(null);
+                          setConfirmingKickId(null);
+                          setConfirmingLeaveCode(null);
+                          if (editingGroupCode) cancelEditGroupName();
+                        }}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-zinc-100 transition"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        Retour à mes groupes
+                      </button>
+
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-1.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Users className="w-5 h-5 text-red-500 shrink-0" />
+                            <h2 className="text-lg sm:text-xl font-black text-zinc-100 truncate">
+                              {groupData?.name || `Groupe ${openedGroupCode}`}
+                            </h2>
+                            {isGroupLeader && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                                <Crown className="w-2.5 h-2.5" /> Chef
+                              </span>
+                            )}
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600/25 text-red-300 border border-red-500/40">
+                              Actif
+                            </span>
+                          </div>
+                          <p className="text-xs text-zinc-400 flex items-center gap-3 flex-wrap">
+                            <span className="font-mono font-bold text-red-400">{openedGroupCode}</span>
+                            <span className="inline-flex items-center gap-1 text-zinc-300 font-semibold">
+                              <Users className="w-3.5 h-3.5 text-indigo-400" />
+                              {activeGroupMemberCount} membre{activeGroupMemberCount > 1 ? 's' : ''}
+                            </span>
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStatsView('group');
+                              setActiveTab('stats');
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition"
+                          >
+                            <Scale className="w-3.5 h-3.5" />
+                            Comparer les notes
+                          </button>
+
+                          <button
+                            type="button"
+                            title="Copier le code d'invitation"
+                            onClick={() => {
+                              navigator.clipboard.writeText(openedGroupCode);
+                              setCopiedCodeFor(openedGroupCode);
+                              setTimeout(() => setCopiedCodeFor(null), 2000);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-mono font-bold text-zinc-200 transition"
+                          >
+                            {copiedOpened ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                <span className="font-sans font-semibold text-emerald-300">Copié</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5 text-zinc-400" />
+                                <span className="font-sans font-semibold">Code</span>
+                              </>
+                            )}
+                          </button>
+
+                          {isGroupLeader && editingGroupCode !== openedGroupCode && (
+                            <button
+                              type="button"
+                              title="Modifier le nom du groupe"
+                              onClick={() => startEditGroupName(openedGroupCode, groupData?.name || '')}
+                              className="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-amber-300 transition"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                          )}
+
+                          {confirmingLeaveCode === openedGroupCode ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleLeaveGroup(openedGroupCode)}
+                                className="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition"
+                              >
+                                Quitter ?
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmingLeaveCode(null)}
+                                className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold transition"
+                              >
+                                Annuler
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingLeaveCode(openedGroupCode)}
+                              title="Quitter ce groupe"
+                              className="p-2 rounded-lg bg-zinc-950 hover:bg-red-950/60 border border-zinc-800 hover:border-red-800/60 text-zinc-400 hover:text-red-400 transition"
+                            >
+                              <LogOut className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {isGroupLeader && editingGroupCode === openedGroupCode && (
+                        <form
+                          onSubmit={(e) => handleSaveGroupName(e, openedGroupCode)}
+                          className="pt-3 border-t border-zinc-800/80 space-y-2"
+                        >
+                          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                            <input
+                              type="text"
+                              autoFocus
+                              maxLength={40}
+                              value={editingGroupNameInput}
+                              onChange={(e) => {
+                                setEditingGroupNameInput(e.target.value);
+                                if (editingGroupError) setEditingGroupError('');
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') {
+                                  e.stopPropagation();
+                                  cancelEditGroupName();
+                                }
+                              }}
+                              placeholder="Nouveau nom du groupe"
+                              className="flex-1 min-w-[180px] px-3 py-2 bg-zinc-950 border border-zinc-700 rounded-lg text-xs focus:outline-none focus:border-amber-400"
+                            />
+                            <button
+                              type="submit"
+                              disabled={savingGroupName}
+                              className="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-zinc-950 text-xs font-bold transition shrink-0"
+                            >
+                              {savingGroupName ? '...' : 'Enregistrer'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelEditGroupName}
+                              className="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold transition shrink-0"
+                            >
+                              Annuler
+                            </button>
+                          </div>
+                          {editingGroupError && (
+                            <p className="text-xs text-red-400 bg-red-950/40 border border-red-900/60 rounded-lg px-2.5 py-1.5">
+                              {editingGroupError}
+                            </p>
+                          )}
+                        </form>
+                      )}
+
+                      {groupSuccess && (
+                        <p className="text-xs text-emerald-300 bg-emerald-950/40 border border-emerald-900/60 rounded-lg px-2.5 py-2 inline-flex items-center gap-1.5 w-full">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> {groupSuccess}
+                        </p>
+                      )}
+                      {groupError && (
+                        <p className="text-xs text-red-400 bg-red-950/40 border border-red-900/60 rounded-lg px-2.5 py-2">
+                          {groupError}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Opened Group Members List */}
+                    <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                      <h3 className="font-bold text-sm flex items-center gap-2">
+                        <Users className="w-4 h-4 text-indigo-400" />
+                        Membres ({activeGroupMemberCount})
+                      </h3>
+
+                      {normalizedGroupMembers.length === 0 ? (
+                        <p className="text-xs text-zinc-500">
+                          Chargement des membres du groupe...
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                          {normalizedGroupMembers.map((member) => {
+                            const globalS = computeSetStats(ALL_TITLES, member.viewingsByMovie);
+                            const mcuS = computeSetStats(MCU_MOVIES, member.viewingsByMovie);
+                            const isMe = member.isMe;
+                            const isLeaderMember = member.isLeader;
+                            return (
+                              <div
+                                key={member.uid}
+                                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-zinc-950/70 border border-zinc-800"
+                              >
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <UserAvatar
+                                    avatar={member.avatar}
+                                    name={member.profileName}
+                                    size="md"
+                                  />
+                                  <div className="min-w-0 space-y-0.5">
+                                    <p className="text-sm font-bold flex items-center gap-1.5 flex-wrap">
+                                      <span className="truncate">{member.profileName}</span>
+                                      {isLeaderMember && (
+                                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                                          <Crown className="w-2.5 h-2.5" /> Chef
+                                        </span>
+                                      )}
+                                      {isMe && <span className="text-[10px] text-red-400">(Toi)</span>}
+                                    </p>
+                                    <p className="text-[11px] text-zinc-400 flex items-center gap-2 flex-wrap">
+                                      <span>{mcuS.seenCount}/{MCU_MOVIES.length} films MCU</span>
+                                      <span>· {globalS.totalViewings} vues</span>
+                                      {globalS.itemAvg !== null && (
+                                        <span className="text-amber-300 font-bold">· moy. {formatRating(globalS.itemAvg)}/10</span>
+                                      )}
+                                    </p>
+                                  </div>
+                                </div>
+                                {!isMe && (
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      onClick={() => {
+                                        setViewingFriendId(member.uid);
+                                        setActiveTab('catalogue');
+                                      }}
+                                      className="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 text-xs font-semibold border border-indigo-500/30"
+                                    >
+                                      Voir profil
+                                    </button>
+                                    {isGroupLeader &&
+                                      (confirmingKickId === member.uid ? (
+                                        <div className="flex items-center gap-1">
+                                          <button
+                                            type="button"
+                                            onClick={() => handleKickMember(member.uid)}
+                                            className="px-2 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold transition"
+                                          >
+                                            Retirer ?
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setConfirmingKickId(null)}
+                                            className="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-semibold transition"
+                                          >
+                                            Annuler
+                                          </button>
+                                        </div>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => setConfirmingKickId(member.uid)}
+                                          title="Retirer du groupe"
+                                          className="p-1.5 rounded-lg bg-zinc-900 hover:bg-red-950/60 border border-zinc-800 hover:border-red-800/60 text-zinc-400 hover:text-red-400 transition"
+                                        >
+                                          <UserMinus className="w-3.5 h-3.5" />
+                                        </button>
+                                      ))}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Opened Group Activity Feed */}
+                    <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                      <h3 className="font-bold text-sm flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-amber-400" />
+                        Fil d'activité{groupFeed.length > 0 ? ` (${groupFeed.length})` : ''}
+                      </h3>
+                      {groupFeed.length === 0 ? (
+                        <p className="text-xs text-zinc-500">
+                          Aucune activité récente dans ce groupe pour l'instant. Les visionnements ajoutés par les membres apparaîtront ici.
+                        </p>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {groupFeed.map((item) => (
+                            <div
+                              key={`${item.memberId}-${item.id}`}
+                              onClick={() => setSelectedMovieId(item.movie.id)}
+                              className="p-3 rounded-xl bg-zinc-950/70 border border-zinc-800/80 hover:border-zinc-700 cursor-pointer flex items-start justify-between gap-3"
+                            >
+                              <div className="flex items-start gap-2.5 min-w-0">
+                                <UserAvatar
+                                  avatar={item.memberId === userId ? avatar : item.memberAvatar}
+                                  name={item.memberName}
+                                  size="sm"
+                                />
+                                <div className="space-y-0.5 min-w-0">
+                                  <p className="text-xs">
+                                    <strong className="text-indigo-300">{item.memberName}</strong> a regardé{' '}
+                                    <strong className="text-zinc-100">{item.movie.title}</strong>{' '}
+                                    <span className="text-zinc-500">({item.date || 'Sans date'})</span>
+                                  </p>
+                                  {item.notes && <p className="text-xs text-zinc-400 italic">« {item.notes} »</p>}
+                                </div>
+                              </div>
+                              <RatingBadge value={item.rating} size="sm" />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* Profile Card (Avatar Picker + Validated Username) */}
                   <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-4">
@@ -6098,7 +6446,7 @@ export default function App() {
                         <Users className="w-4 h-4 text-red-500" /> Mes groupes ({groupCodes.length})
                       </h3>
                       <span className="text-[11px] text-zinc-500">
-                        Clique pour changer de groupe actif
+                        Clique sur un groupe pour l'ouvrir
                       </span>
                     </div>
 
@@ -6121,8 +6469,10 @@ export default function App() {
                               key={code}
                               onClick={() => {
                                 setGroupCode(code);
+                                setOpenedGroupCode(code);
                                 setViewingFriendId(null);
                                 setConfirmingKickId(null);
+                                setConfirmingLeaveCode(null);
                                 setGroupError('');
                               }}
                               className={`p-3 rounded-xl border cursor-pointer transition flex flex-col gap-2 ${
@@ -6155,6 +6505,10 @@ export default function App() {
                                       {memberCount} membre{memberCount > 1 ? 's' : ''}
                                     </span>
                                   </div>
+                                  <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-300/90">
+                                    <span>Voir membres &amp; activité</span>
+                                    <ChevronRight className="w-3.5 h-3.5" />
+                                  </p>
                                 </div>
 
                                 <div
@@ -6341,163 +6695,8 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Active Group Members List */}
-                <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-4">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <h3 className="font-bold text-sm flex items-center gap-2">
-                      <Users className="w-4 h-4 text-indigo-400" />
-                      {groupCode
-                        ? `Membres de « ${groupData?.name || groupCode} » (${activeGroupMemberCount})`
-                        : 'Membres du groupe actif'}
-                    </h3>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {groupCode && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setStatsView('group');
-                              setActiveTab('stats');
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition"
-                          >
-                            <Scale className="w-3.5 h-3.5" />
-                            Comparer les notes
-                          </button>
-                          <span className="text-[11px] font-mono text-zinc-400 bg-zinc-950 border border-zinc-800 px-2.5 py-1 rounded-lg">
-                            Code : <strong className="text-red-400">{groupCode}</strong>
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {!groupCode || normalizedGroupMembers.length === 0 ? (
-                    <p className="text-xs text-zinc-500">
-                      Crée, rejoins ou sélectionne un groupe ci-dessus pour voir ses membres, leurs icônes et leurs moyennes.
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                      {normalizedGroupMembers.map((member) => {
-                        const globalS = computeSetStats(ALL_TITLES, member.viewingsByMovie);
-                        const mcuS = computeSetStats(MCU_MOVIES, member.viewingsByMovie);
-                        const isMe = member.isMe;
-                        const isLeaderMember = member.isLeader;
-                        return (
-                          <div
-                            key={member.uid}
-                            className="flex items-center justify-between gap-2 p-3 rounded-xl bg-zinc-950/70 border border-zinc-800"
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <UserAvatar
-                                avatar={member.avatar}
-                                name={member.profileName}
-                                size="md"
-                              />
-                              <div className="min-w-0 space-y-0.5">
-                                <p className="text-sm font-bold flex items-center gap-1.5 flex-wrap">
-                                  <span className="truncate">{member.profileName}</span>
-                                  {isLeaderMember && (
-                                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                                      <Crown className="w-2.5 h-2.5" /> Chef
-                                    </span>
-                                  )}
-                                  {isMe && <span className="text-[10px] text-red-400">(Toi)</span>}
-                                </p>
-                                <p className="text-[11px] text-zinc-400 flex items-center gap-2 flex-wrap">
-                                  <span>{mcuS.seenCount}/{MCU_MOVIES.length} films MCU</span>
-                                  <span>· {globalS.totalViewings} vues</span>
-                                  {globalS.itemAvg !== null && (
-                                    <span className="text-amber-300 font-bold">· moy. {formatRating(globalS.itemAvg)}/10</span>
-                                  )}
-                                </p>
-                              </div>
-                            </div>
-                            {!isMe && (
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <button
-                                  onClick={() => {
-                                    setViewingFriendId(member.uid);
-                                    setActiveTab('catalogue');
-                                  }}
-                                  className="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 text-xs font-semibold border border-indigo-500/30"
-                                >
-                                  Voir profil
-                                </button>
-                                {isGroupLeader &&
-                                  (confirmingKickId === member.uid ? (
-                                    <div className="flex items-center gap-1">
-                                      <button
-                                        type="button"
-                                        onClick={() => handleKickMember(member.uid)}
-                                        className="px-2 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold transition"
-                                      >
-                                        Retirer ?
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => setConfirmingKickId(null)}
-                                        className="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-semibold transition"
-                                      >
-                                        Annuler
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => setConfirmingKickId(member.uid)}
-                                      title="Retirer du groupe"
-                                      className="p-1.5 rounded-lg bg-zinc-900 hover:bg-red-950/60 border border-zinc-800 hover:border-red-800/60 text-zinc-400 hover:text-red-400 transition"
-                                    >
-                                      <UserMinus className="w-3.5 h-3.5" />
-                                    </button>
-                                  ))}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Group Activity Feed */}
-                {groupFeed.length > 0 && (
-                  <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 space-y-4">
-                    <h3 className="font-bold text-sm flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-amber-400" />
-                      Fil d'activité — {groupData?.name || 'Groupe'}
-                    </h3>
-                    <div className="space-y-2.5">
-                      {groupFeed.map((item) => (
-                        <div
-                          key={`${item.memberId}-${item.id}`}
-                          onClick={() => setSelectedMovieId(item.movie.id)}
-                          className="p-3 rounded-xl bg-zinc-950/70 border border-zinc-800/80 hover:border-zinc-700 cursor-pointer flex items-start justify-between gap-3"
-                        >
-                          <div className="flex items-start gap-2.5 min-w-0">
-                            <UserAvatar
-                              avatar={item.memberId === userId ? avatar : item.memberAvatar}
-                              name={item.memberName}
-                              size="sm"
-                            />
-                            <div className="space-y-0.5 min-w-0">
-                              <p className="text-xs">
-                                <strong className="text-indigo-300">{item.memberName}</strong> a regardé{' '}
-                                <strong className="text-zinc-100">{item.movie.title}</strong>{' '}
-                                <span className="text-zinc-500">({item.date || 'Sans date'})</span>
-                              </p>
-                              {item.notes && <p className="text-xs text-zinc-400 italic">« {item.notes} »</p>}
-                            </div>
-                          </div>
-                          <RatingBadge value={item.rating} size="sm" />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
+              );
+            })()}
           </div>
         )}
       </main>
