@@ -4,12 +4,32 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#09090b" />
-    <link rel="icon" type="image/png" href="/src/logo.png" />
-    <link rel="apple-touch-icon" href="/src/logo.png" />
-    <title>Marvel Rated — Suivi & Classement MCU</title>
+    <meta name="description" content="Suivi, notes, classements et hype MCU &amp; Hors-MCU entre amis." />
+
+    <!-- Manifest PWA -->
+    <link rel="manifest" href="/manifest.json" />
+
+    <!-- Icônes -->
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+    <!-- Mode application plein écran (Android / iOS) -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Marvel Rated" />
+
+    <title>Marvel Rated — Suivi &amp; Classement MCU</title>
   </head>
   <body class="bg-zinc-950 text-zinc-100 antialiased selection:bg-red-600/40 selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+        });
+      }
+    </script>
   </body>
 </html>
