@@ -32,6 +32,9 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Scale,
+  Folder,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import {
   doc,
@@ -445,6 +448,7 @@ export default function App() {
 
   // Modals
   const [selectedMovieId, setSelectedMovieId] = useState(null);
+  const [selectedSeriesId, setSelectedSeriesId] = useState(null);
 
   // Viewing form inside Movie/Series Modal
   const [editingViewingId, setEditingViewingId] = useState(null);
@@ -463,6 +467,24 @@ export default function App() {
   useEffect(() => {
     setSubFilter('all');
   }, [catalogCategory]);
+
+  // Close open modals with Escape key
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') {
+        if (selectedMovieId) {
+          setSelectedMovieId(null);
+          setSelectedSeriesId(null);
+        } else if (selectedSeriesId) {
+          setSelectedSeriesId(null);
+        } else if (showAuthModal) {
+          setShowAuthModal(false);
+        }
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedMovieId, selectedSeriesId, showAuthModal]);
 
   // 1. Load localStorage first for instant render (when not logged in)
   useEffect(() => {
@@ -830,54 +852,197 @@ export default function App() {
     ];
   }, [catalogCategory]);
 
-  // Filtered & sorted Catalogue items
-  const filteredMovies = useMemo(() => {
+  // Pre-group all non-special series seasons by seriesId
+  const allSeasonsBySeriesId = useMemo(() => {
+    const map = {};
+    for (const item of ALL_TITLES) {
+      if (item.seriesId && !item.isSpecial) {
+        if (!map[item.seriesId]) map[item.seriesId] = [];
+        map[item.seriesId].push(item);
+      }
+    }
+    for (const sid of Object.keys(map)) {
+      map[sid].sort((a, b) => (a.season || 0) - (b.season || 0));
+    }
+    return map;
+  }, []);
+
+  // Unique card counts per category pill (so multi-season series count as 1 folder)
+  const categoryCardCounts = useMemo(() => {
+    const countUnique = (items) => {
+      const seen = new Set();
+      for (const item of items) {
+        seen.add(item.seriesId && !item.isSpecial ? `series:${item.seriesId}` : item.id);
+      }
+      return seen.size;
+    };
+    return {
+      'mcu-movie': countUnique(MCU_MOVIES),
+      'mcu-series': countUnique(MCU_SERIES_SEASONS),
+      'non-mcu-movie': countUnique(NON_MCU_MOVIES),
+      'non-mcu-series': countUnique(NON_MCU_SERIES_SEASONS),
+      'all': countUnique(ALL_TITLES),
+    };
+  }, []);
+
+  // Helper to compute summary metrics for a multi-season series folder
+  function computeSeriesFolderMetrics(seasons) {
+    let seenCount = 0;
+    let totalViewings = 0;
+    let hasRewatch = false;
+    const seasonAvgs = [];
+    const groupSeasonAvgs = [];
+    let minYear = Infinity;
+    let maxYear = -Infinity;
+
+    for (const s of seasons) {
+      const vList = activeViewingsMap[s.id] || [];
+      if (vList.length > 0) {
+        seenCount++;
+        totalViewings += vList.length;
+        if (vList.length >= 2) hasRewatch = true;
+        const avg = getMovieAverage(vList);
+        if (avg !== null) seasonAvgs.push(avg);
+      }
+      const gAvg = groupAveragesByMovie[s.id];
+      if (gAvg && typeof gAvg.avg === 'number') {
+        groupSeasonAvgs.push(gAvg.avg);
+      }
+      if (s.year < minYear) minYear = s.year;
+      if (s.year > maxYear) maxYear = s.year;
+    }
+
+    const avg =
+      seasonAvgs.length > 0
+        ? Math.round((seasonAvgs.reduce((a, b) => a + b, 0) / seasonAvgs.length) * 10) / 10
+        : null;
+    const groupAvg =
+      groupSeasonAvgs.length > 0
+        ? Math.round((groupSeasonAvgs.reduce((a, b) => a + b, 0) / groupSeasonAvgs.length) * 10) / 10
+        : null;
+    const yearLabel = minYear === maxYear ? String(minYear) : `${minYear}–${maxYear}`;
+
+    return {
+      seenCount,
+      totalCount: seasons.length,
+      totalViewings,
+      hasRewatch,
+      avg,
+      groupAvg,
+      minYear,
+      maxYear,
+      yearLabel,
+      isComplete: seenCount === seasons.length && seasons.length > 0,
+    };
+  }
+
+  // Filtered, grouped (series folders) & sorted Catalogue cards
+  const catalogCards = useMemo(() => {
     const base = getItemsByScope(catalogCategory);
-    return base
-      .filter((m) => {
-        if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase();
-          const matchTitle = m.title.toLowerCase().includes(q);
-          const matchSeries = (m.seriesTitle || '').toLowerCase().includes(q);
-          const matchFranchise = (m.franchise || '').toLowerCase().includes(q);
-          const matchYear = String(m.year).includes(q);
-          if (!matchTitle && !matchSeries && !matchFranchise && !matchYear) return false;
+    const matchingItems = base.filter((m) => {
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchTitle = m.title.toLowerCase().includes(q);
+        const matchSeries = (m.seriesTitle || '').toLowerCase().includes(q);
+        const matchFranchise = (m.franchise || '').toLowerCase().includes(q);
+        const matchYear = String(m.year).includes(q);
+        if (!matchTitle && !matchSeries && !matchFranchise && !matchYear) return false;
+      }
+      if (subFilter !== 'all') {
+        if (subFilter.startsWith('phase-')) {
+          if (String(m.phase) !== subFilter.replace('phase-', '')) return false;
+        } else if (subFilter.startsWith('saga-')) {
+          if (m.saga !== subFilter.replace('saga-', '')) return false;
+        } else if (subFilter.startsWith('fr-')) {
+          if (m.franchise !== subFilter.replace('fr-', '')) return false;
+        } else if (subFilter.startsWith('uni-')) {
+          if (m.universe !== subFilter.replace('uni-', '')) return false;
+        } else if (subFilter === 'type-movie') {
+          if (m.type !== 'movie') return false;
+        } else if (subFilter === 'type-series') {
+          if (m.type === 'movie') return false;
         }
-        if (subFilter !== 'all') {
-          if (subFilter.startsWith('phase-')) {
-            if (String(m.phase) !== subFilter.replace('phase-', '')) return false;
-          } else if (subFilter.startsWith('saga-')) {
-            if (m.saga !== subFilter.replace('saga-', '')) return false;
-          } else if (subFilter.startsWith('fr-')) {
-            if (m.franchise !== subFilter.replace('fr-', '')) return false;
-          } else if (subFilter.startsWith('uni-')) {
-            if (m.universe !== subFilter.replace('uni-', '')) return false;
-          } else if (subFilter === 'type-movie') {
-            if (m.type !== 'movie') return false;
-          } else if (subFilter === 'type-series') {
-            if (m.type === 'movie') return false;
-          }
-        }
-        const vList = activeViewingsMap[m.id] || [];
-        if (statusFilter === 'seen' && vList.length === 0) return false;
-        if (statusFilter === 'unseen' && vList.length > 0) return false;
-        if (statusFilter === 'rewatched' && vList.length < 2) return false;
-        return true;
-      })
-      .sort((a, b) => {
-        if (sortBy === 'rating-desc') {
-          const avgA = getMovieAverage(activeViewingsMap[a.id]) ?? -1;
-          const avgB = getMovieAverage(activeViewingsMap[b.id]) ?? -1;
-          return avgB - avgA;
-        }
-        if (sortBy === 'views-desc') {
-          return (activeViewingsMap[b.id]?.length || 0) - (activeViewingsMap[a.id]?.length || 0);
-        }
-        if (sortBy === 'year-desc') return b.year - a.year;
-        if (sortBy === 'year-asc') return a.year - b.year;
-        return 0;
-      });
-  }, [catalogCategory, searchQuery, subFilter, statusFilter, sortBy, activeViewingsMap]);
+      }
+      return true;
+    });
+
+    const seenKeys = new Set();
+    const cards = [];
+
+    for (const item of matchingItems) {
+      const isMultiSeries =
+        item.seriesId && !item.isSpecial && (allSeasonsBySeriesId[item.seriesId]?.length || 0) > 1;
+
+      if (isMultiSeries) {
+        const key = `series:${item.seriesId}`;
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+
+        const seasons = allSeasonsBySeriesId[item.seriesId];
+        const metrics = computeSeriesFolderMetrics(seasons);
+
+        if (statusFilter === 'seen' && metrics.seenCount === 0) continue;
+        if (statusFilter === 'unseen' && metrics.seenCount === metrics.totalCount) continue;
+        if (statusFilter === 'rewatched' && !metrics.hasRewatch) continue;
+
+        cards.push({
+          key,
+          isSeriesFolder: true,
+          seriesId: item.seriesId,
+          title: item.seriesTitle || item.title,
+          franchise: item.franchise,
+          category: item.category,
+          type: 'series',
+          gradient: seasons[0].gradient,
+          coverItem: seasons[0],
+          seasons,
+          ...metrics,
+        });
+      } else {
+        const vList = activeViewingsMap[item.id] || [];
+        if (statusFilter === 'seen' && vList.length === 0) continue;
+        if (statusFilter === 'unseen' && vList.length > 0) continue;
+        if (statusFilter === 'rewatched' && vList.length < 2) continue;
+
+        const avg = getMovieAverage(vList);
+        const gAvgObj = groupAveragesByMovie[item.id];
+        const cleanTitle =
+          !item.isSpecial && item.type === 'series' && item.seriesTitle
+            ? item.seriesTitle
+            : item.title;
+
+        cards.push({
+          key: item.id,
+          isSeriesFolder: false,
+          movie: item,
+          title: cleanTitle,
+          franchise: item.franchise,
+          category: item.category,
+          type: item.type,
+          gradient: item.gradient,
+          coverItem: item,
+          avg,
+          groupAvg: gAvgObj ? gAvgObj.avg : null,
+          totalViewings: vList.length,
+          minYear: item.year,
+          maxYear: item.year,
+          yearLabel: String(item.year),
+        });
+      }
+    }
+
+    return cards.sort((a, b) => {
+      if (sortBy === 'rating-desc') {
+        return (b.avg ?? -1) - (a.avg ?? -1);
+      }
+      if (sortBy === 'views-desc') {
+        return b.totalViewings - a.totalViewings;
+      }
+      if (sortBy === 'year-desc') return b.maxYear - a.maxYear;
+      if (sortBy === 'year-asc') return a.minYear - b.minYear;
+      return 0;
+    });
+  }, [catalogCategory, searchQuery, subFilter, statusFilter, sortBy, activeViewingsMap, groupAveragesByMovie, allSeasonsBySeriesId]);
 
   // Ranked items for Classement Top
   const rankedMovies = useMemo(() => {
@@ -1166,6 +1331,25 @@ export default function App() {
   }, [activeViewingsMap, activeGroupMembers, groupAveragesByMovie, activeFriend, userId]);
 
   const selectedMovie = ALL_TITLES.find((m) => m.id === selectedMovieId) || null;
+
+  const selectedSeries = useMemo(() => {
+    if (!selectedSeriesId) return null;
+    const seasons = allSeasonsBySeriesId[selectedSeriesId];
+    if (!seasons || seasons.length === 0) return null;
+    const first = seasons[0];
+    const metrics = computeSeriesFolderMetrics(seasons);
+    return {
+      seriesId: selectedSeriesId,
+      title: first.seriesTitle || first.title,
+      franchise: first.franchise,
+      category: first.category,
+      universe: first.universe,
+      gradient: first.gradient,
+      coverItem: first,
+      seasons,
+      ...metrics,
+    };
+  }, [selectedSeriesId, allSeasonsBySeriesId, activeViewingsMap, groupAveragesByMovie]);
 
   // Seasons siblings for the Season Switcher inside modal
   const selectedSeriesSiblings = useMemo(() => {
@@ -1509,17 +1693,18 @@ export default function App() {
             {/* Category Pills */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               {[
-                { id: 'mcu-movie', label: 'Films MCU', count: MCU_MOVIES.length, icon: Film },
-                { id: 'mcu-series', label: 'Séries MCU', count: MCU_SERIES_SEASONS.length, icon: Tv },
-                { id: 'non-mcu-movie', label: 'Films Hors-MCU', count: NON_MCU_MOVIES.length, icon: Film },
-                { id: 'non-mcu-series', label: 'Séries Hors-MCU', count: NON_MCU_SERIES_SEASONS.length, icon: Tv },
-                { id: 'all', label: 'Tout', count: ALL_TITLES.length, icon: Layers },
+                { id: 'mcu-movie', label: 'Films MCU', count: categoryCardCounts['mcu-movie'], title: `${MCU_MOVIES.length} films MCU`, icon: Film },
+                { id: 'mcu-series', label: 'Séries MCU', count: categoryCardCounts['mcu-series'], title: `${categoryCardCounts['mcu-series']} séries/spéciaux (${MCU_SERIES_SEASONS.length} saisons/spéciaux)`, icon: Tv },
+                { id: 'non-mcu-movie', label: 'Films Hors-MCU', count: categoryCardCounts['non-mcu-movie'], title: `${NON_MCU_MOVIES.length} films Hors-MCU`, icon: Film },
+                { id: 'non-mcu-series', label: 'Séries Hors-MCU', count: categoryCardCounts['non-mcu-series'], title: `${categoryCardCounts['non-mcu-series']} séries (${NON_MCU_SERIES_SEASONS.length} saisons)`, icon: Tv },
+                { id: 'all', label: 'Tout', count: categoryCardCounts['all'], title: `${categoryCardCounts['all']} cartes (${ALL_TITLES.length} films/saisons)`, icon: Layers },
               ].map((cat) => {
                 const Icon = cat.icon;
                 const active = catalogCategory === cat.id;
                 return (
                   <button
                     key={cat.id}
+                    title={cat.title}
                     onClick={() => setCatalogCategory(cat.id)}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
                       active
@@ -1586,31 +1771,115 @@ export default function App() {
               </select>
             </div>
 
-            {filteredMovies.length === 0 ? (
+            {catalogCards.length === 0 ? (
               <div className="text-center py-14 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
                 <Search className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
                 <p className="text-sm text-zinc-300 font-semibold">Aucun titre ne correspond à ces filtres.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                {filteredMovies.map((movie) => {
-                  const viewings = activeViewingsMap[movie.id] || [];
-                  const avg = getMovieAverage(viewings);
-                  const groupAvg = groupAveragesByMovie[movie.id];
-                  const poster = getPosterForMovie(movie);
-                  const isSeries = movie.type !== 'movie';
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 pt-1">
+                {catalogCards.map((card) => {
+                  const poster = getPosterForMovie(card.coverItem);
+                  const isSeries = card.type !== 'movie';
+                  const shortFr = SHORT_FRANCHISE[card.franchise] || card.franchise;
 
+                  if (card.isSeriesFolder) {
+                    return (
+                      <div
+                        key={card.key}
+                        onClick={() => {
+                          setSelectedMovieId(null);
+                          setSelectedSeriesId(card.seriesId);
+                        }}
+                        className="group relative cursor-pointer transition-transform hover:-translate-y-0.5 flex flex-col"
+                      >
+                        {/* Subtle stacked folder layers peeking above */}
+                        <div className="pointer-events-none absolute -top-2 left-3.5 right-3.5 h-3 rounded-t-lg bg-zinc-800/55 border border-b-0 border-zinc-700/50 transition-transform group-hover:-translate-y-0.5" />
+                        <div className="pointer-events-none absolute -top-1 left-2 right-2 h-2.5 rounded-t-lg bg-zinc-800/85 border border-b-0 border-zinc-700/70 transition-transform group-hover:-translate-y-0.5" />
+
+                        <div className="relative flex-1 rounded-xl overflow-hidden bg-zinc-900 border border-zinc-700/90 group-hover:border-red-500/70 transition-colors flex flex-col shadow-lg group-hover:shadow-red-950/30">
+                          <div className={`relative aspect-[2/3] bg-gradient-to-br ${card.gradient} overflow-hidden`}>
+                            {poster ? (
+                              <img
+                                src={poster}
+                                alt={card.title}
+                                loading="lazy"
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center">
+                                <Folder className="w-8 h-8 text-white/35 mb-2" />
+                                <span className="text-xs font-bold text-white/80 line-clamp-3">
+                                  {card.title}
+                                </span>
+                              </div>
+                            )}
+
+                            <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-zinc-950 via-zinc-950/60 to-transparent" />
+
+                            <div className="absolute top-2 left-2 right-2 flex items-start justify-between gap-1">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-zinc-950/85 backdrop-blur text-sky-200 border border-sky-500/35">
+                                <Folder className="w-2.5 h-2.5 text-sky-400" />
+                                {card.totalCount} saisons
+                              </span>
+                              {card.seenCount > 0 && (
+                                <span
+                                  className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md backdrop-blur border ${
+                                    card.isComplete
+                                      ? 'bg-emerald-950/85 text-emerald-300 border-emerald-500/45'
+                                      : 'bg-zinc-950/85 text-zinc-200 border-zinc-700/60'
+                                  }`}
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  {card.seenCount}/{card.totalCount}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1">
+                              {card.avg !== null ? (
+                                <RatingBadge value={card.avg} size="sm" />
+                              ) : (
+                                <span className="text-[10px] text-zinc-300 bg-zinc-950/80 border border-zinc-700/60 px-2 py-0.5 rounded-full">
+                                  Ouvrir · {card.totalCount} S
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="p-2.5 flex-1 flex flex-col justify-between gap-1">
+                            <h3 className="text-xs font-bold text-zinc-100 line-clamp-2 leading-snug">
+                              {card.title}
+                            </h3>
+                            <div className="flex items-center justify-between gap-1 text-[11px] text-zinc-400">
+                              <span className="truncate">{card.yearLabel} · {shortFr}</span>
+                              {card.groupAvg !== null && activeGroupMembers.length > 1 && (
+                                <span className="text-indigo-300 flex items-center gap-1 shrink-0">
+                                  <Users className="w-3 h-3" /> {formatRating(card.groupAvg)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const movie = card.movie;
                   return (
                     <div
-                      key={movie.id}
-                      onClick={() => setSelectedMovieId(movie.id)}
+                      key={card.key}
+                      onClick={() => {
+                        setSelectedSeriesId(null);
+                        setSelectedMovieId(movie.id);
+                      }}
                       className="group relative rounded-xl overflow-hidden bg-zinc-900 border border-zinc-800/80 hover:border-red-500/60 transition-all cursor-pointer flex flex-col shadow-lg hover:shadow-red-950/30 hover:-translate-y-0.5"
                     >
                       <div className={`relative aspect-[2/3] bg-gradient-to-br ${movie.gradient} overflow-hidden`}>
                         {poster ? (
                           <img
                             src={poster}
-                            alt={movie.title}
+                            alt={card.title}
                             loading="lazy"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
@@ -1622,7 +1891,7 @@ export default function App() {
                               <Film className="w-8 h-8 text-white/30 mb-2" />
                             )}
                             <span className="text-xs font-bold text-white/80 line-clamp-3">
-                              {movie.title}
+                              {card.title}
                             </span>
                           </div>
                         )}
@@ -1634,17 +1903,17 @@ export default function App() {
                             {isSeries && <Tv className="w-2.5 h-2.5 text-sky-400" />}
                             {getItemBadgeLabel(movie)}
                           </span>
-                          {viewings.length > 0 && (
+                          {card.totalViewings > 0 && (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-zinc-950/85 backdrop-blur text-zinc-200 border border-zinc-700/60">
                               <Eye className="w-3 h-3 text-red-400" />
-                              {viewings.length}x
+                              {card.totalViewings}x
                             </span>
                           )}
                         </div>
 
                         <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1">
-                          {avg !== null ? (
-                            <RatingBadge value={avg} size="sm" />
+                          {card.avg !== null ? (
+                            <RatingBadge value={card.avg} size="sm" />
                           ) : (
                             <span className="text-[10px] text-zinc-400 bg-zinc-950/75 px-2 py-0.5 rounded-full">
                               Non vu
@@ -1655,13 +1924,13 @@ export default function App() {
 
                       <div className="p-2.5 flex-1 flex flex-col justify-between gap-1">
                         <h3 className="text-xs font-bold text-zinc-100 line-clamp-2 leading-snug">
-                          {movie.title}
+                          {card.title}
                         </h3>
                         <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                          <span>{movie.year}</span>
-                          {groupAvg && activeGroupMembers.length > 1 && (
+                          <span>{card.yearLabel}</span>
+                          {card.groupAvg !== null && activeGroupMembers.length > 1 && (
                             <span className="text-indigo-300 flex items-center gap-1">
-                              <Users className="w-3 h-3" /> {formatRating(groupAvg.avg)}
+                              <Users className="w-3 h-3" /> {formatRating(card.groupAvg)}
                             </span>
                           )}
                         </div>
@@ -2956,11 +3225,153 @@ export default function App() {
         </div>
       )}
 
+      {/* SERIES FOLDER MODAL (MULTI-SEASON PICKER) */}
+      {selectedSeries && !selectedMovie && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setSelectedSeriesId(null)}
+        >
+          <div
+            className="bg-zinc-950 border border-zinc-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 border-b border-zinc-800 flex items-start gap-4">
+              <div className={`w-20 h-28 rounded-xl overflow-hidden bg-gradient-to-br ${selectedSeries.gradient} shrink-0 flex items-center justify-center ring-1 ring-white/10`}>
+                {getPosterForMovie(selectedSeries.coverItem) ? (
+                  <img
+                    src={getPosterForMovie(selectedSeries.coverItem)}
+                    alt={selectedSeries.title}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <Folder className="w-7 h-7 text-white/40" />
+                )}
+              </div>
+              <div className="flex-1 min-w-0 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-400 uppercase tracking-wider">
+                      <Folder className="w-3.5 h-3.5" />
+                      {selectedSeries.universe === 'mcu' ? 'Série MCU' : 'Série Hors-MCU'} · {selectedSeries.franchise} · {selectedSeries.yearLabel}
+                    </span>
+                    <h2 className="text-xl font-black mt-0.5">{selectedSeries.title}</h2>
+                  </div>
+                  <button
+                    onClick={() => setSelectedSeriesId(null)}
+                    className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <RatingBadge value={selectedSeries.avg} size="lg" />
+                  {selectedSeries.groupAvg !== null && activeGroupMembers.length > 1 && (
+                    <span className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-indigo-950/70 border border-indigo-700/50 text-indigo-300 font-semibold">
+                      <Users className="w-3.5 h-3.5" />
+                      Moyenne groupe : {formatRating(selectedSeries.groupAvg)}/10
+                    </span>
+                  )}
+                </div>
+
+                <ProgressBarRow
+                  label={`${selectedSeries.seenCount}/${selectedSeries.totalCount} saisons vues`}
+                  meta={selectedSeries.totalViewings > 0 ? `(${selectedSeries.totalViewings} visionnement${selectedSeries.totalViewings > 1 ? 's' : ''})` : ''}
+                  valueText={`${Math.round((selectedSeries.seenCount / Math.max(1, selectedSeries.totalCount)) * 100)}%`}
+                  pct={(selectedSeries.seenCount / Math.max(1, selectedSeries.totalCount)) * 100}
+                  gradient="from-sky-500 to-emerald-400"
+                />
+              </div>
+            </div>
+
+            <div className="p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold flex items-center gap-2">
+                  <Tv className="w-4 h-4 text-sky-400" />
+                  Choisis une saison à noter
+                </h3>
+                <span className="text-[11px] text-zinc-500">
+                  {selectedSeries.totalCount} saisons au total
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                {selectedSeries.seasons.map((seasonItem) => {
+                  const vList = activeViewingsMap[seasonItem.id] || [];
+                  const avg = getMovieAverage(vList);
+                  const gAvg = groupAveragesByMovie[seasonItem.id];
+                  const seasonPoster = getPosterForMovie(seasonItem);
+                  const phaseLabel =
+                    seasonItem.phase === 'Hors-MCU'
+                      ? seasonItem.franchise
+                      : seasonItem.phase === 'Defenders'
+                      ? 'Saga Defenders'
+                      : `Phase ${seasonItem.phase}`;
+
+                  return (
+                    <button
+                      key={seasonItem.id}
+                      type="button"
+                      onClick={() => setSelectedMovieId(seasonItem.id)}
+                      className="w-full text-left flex items-center gap-3.5 p-3 rounded-xl bg-zinc-900/70 hover:bg-zinc-800/80 border border-zinc-800 hover:border-red-500/60 transition group"
+                    >
+                      <div className={`relative w-12 h-16 rounded-lg overflow-hidden bg-gradient-to-br ${seasonItem.gradient} shrink-0 flex items-center justify-center`}>
+                        {seasonPoster ? (
+                          <img src={seasonPoster} alt={seasonItem.title} className="w-full h-full object-cover" />
+                        ) : (
+                          <span className="text-xs font-black text-white/80">S{seasonItem.season}</span>
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="text-sm font-bold text-zinc-100 group-hover:text-white">
+                            Saison {seasonItem.season}
+                          </h4>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 font-semibold">
+                            {phaseLabel}
+                          </span>
+                        </div>
+                        <p className="text-xs text-zinc-400 mt-0.5">
+                          {seasonItem.year} ·{' '}
+                          {vList.length > 0
+                            ? `${vList.length} visionnement${vList.length > 1 ? 's' : ''}`
+                            : 'Pas encore vue'}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {gAvg && activeGroupMembers.length > 1 && (
+                          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-indigo-300 bg-indigo-950/60 px-2 py-0.5 rounded-full border border-indigo-800/50">
+                            <Users className="w-3 h-3" /> {formatRating(gAvg.avg)}
+                          </span>
+                        )}
+                        {avg !== null ? (
+                          <RatingBadge value={avg} size="sm" />
+                        ) : (
+                          <span className="text-[11px] px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-700/80 text-zinc-300 group-hover:border-red-500/60 group-hover:text-red-300 font-semibold transition">
+                            Noter
+                          </span>
+                        )}
+                        <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-zinc-200 transition" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MOVIE / SERIES SEASON DETAIL MODAL */}
       {selectedMovie && (
         <div
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setSelectedMovieId(null)}
+          onClick={() => {
+            setSelectedMovieId(null);
+            setSelectedSeriesId(null);
+          }}
         >
           <div
             className="bg-zinc-950 border border-zinc-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
@@ -2983,13 +3394,31 @@ export default function App() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-bold text-red-400 uppercase tracking-wider">
-                      {getItemBreadcrumb(selectedMovie)}
-                    </span>
+                    {selectedSeriesSiblings.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSeriesId(selectedMovie.seriesId);
+                          setSelectedMovieId(null);
+                        }}
+                        className="mb-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-sky-400 hover:text-sky-300 transition"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        Dossier {selectedMovie.seriesTitle}
+                      </button>
+                    )}
+                    <div>
+                      <span className="text-[11px] font-bold text-red-400 uppercase tracking-wider">
+                        {getItemBreadcrumb(selectedMovie)}
+                      </span>
+                    </div>
                     <h2 className="text-xl font-black mt-0.5">{selectedMovie.title}</h2>
                   </div>
                   <button
-                    onClick={() => setSelectedMovieId(null)}
+                    onClick={() => {
+                      setSelectedMovieId(null);
+                      setSelectedSeriesId(null);
+                    }}
                     className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400"
                   >
                     <X className="w-5 h-5" />
