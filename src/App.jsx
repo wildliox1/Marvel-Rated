@@ -12,8 +12,6 @@ import {
   Eye,
   Trash2,
   X,
-  Download,
-  Upload,
   Image as ImageIcon,
   Copy,
   Check,
@@ -249,7 +247,6 @@ export default function App() {
   const [customYear, setCustomYear] = useState('2024');
   const [customPosterUrl, setCustomPosterUrl] = useState('');
 
-  const fileInputRef = useRef(null);
   const hasLoadedInitial = useRef(false);
 
   const userId = authUser?.uid || null;
@@ -755,41 +752,6 @@ export default function App() {
     }
   }
 
-  function handleExportJSON() {
-    const data = {
-      profileName,
-      viewingsByMovie,
-      customMovies,
-      customPosters,
-      exportedAt: new Date().toISOString(),
-    };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `marvelvault-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  function handleImportJSON(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        const parsed = JSON.parse(ev.target.result);
-        if (parsed.profileName) setProfileName(parsed.profileName);
-        if (parsed.viewingsByMovie) setViewingsByMovie(parsed.viewingsByMovie);
-        if (parsed.customMovies) setCustomMovies(parsed.customMovies);
-        if (parsed.customPosters) setCustomPosters(parsed.customPosters);
-      } catch {
-        alert('Fichier JSON invalide.');
-      }
-    };
-    reader.readAsText(file);
-  }
-
   function toggleTag(tag) {
     setNewTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
@@ -845,27 +807,6 @@ export default function App() {
               </button>
             )}
 
-            <button
-              onClick={handleExportJSON}
-              className="hidden sm:inline-flex p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition"
-              title="Exporter une sauvegarde JSON"
-            >
-              <Download className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="hidden sm:inline-flex p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition"
-              title="Importer une sauvegarde JSON"
-            >
-              <Upload className="w-4 h-4" />
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json"
-              className="hidden"
-              onChange={handleImportJSON}
-            />
             <button
               onClick={() => setShowAddMovieModal(true)}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition shadow-md shadow-red-900/30"
