@@ -602,6 +602,44 @@ function getEasterEggType(movie) {
     return 'fantastic-four';
   }
 
+  if (
+    id === 'ant-man-3' ||
+    id === 'ant-man-and-the-wasp-quantumania' ||
+    id === 'antman-3' ||
+    id === 'quantumania' ||
+    id === 'am3' ||
+    wiki.includes('quantumania') ||
+    titleNorm.includes('quantumania')
+  ) {
+    return 'quantumania';
+  }
+
+  if (
+    id === 'the-marvels' ||
+    id === 'captain-marvel-2' ||
+    id === 'marvels' ||
+    id === 'cm2' ||
+    wiki.includes('the_marvels') ||
+    (movie.type !== 'series' &&
+      (titleNorm === 'the marvels' ||
+        titleNorm === 'les marvels' ||
+        titleNorm.includes('the marvels')))
+  ) {
+    return 'the-marvels';
+  }
+
+  if (
+    id === 'avengers-2' ||
+    id === 'avengers-age-of-ultron' ||
+    id === 'age-of-ultron' ||
+    id === 'aou' ||
+    wiki.includes('age_of_ultron') ||
+    titleNorm.includes('age of ultron') ||
+    (titleNorm.includes('ultron') && titleNorm.includes('ere'))
+  ) {
+    return 'age-of-ultron';
+  }
+
   return null;
 }
 
@@ -749,6 +787,169 @@ const F4_STARBURSTS = [
   { left: '26%', top: '10%', size: 14, delay: '1.4s' },
   { left: '74%', top: '88%', size: 16, delay: '0.8s' },
 ];
+
+const QUANTUM_RINGS = [
+  { size: '140vmax', color: 'rgba(139,92,246,0.34)', delay: '0s', dur: '2.6s' },
+  { size: '122vmax', color: 'rgba(236,72,153,0.32)', delay: '0.28s', dur: '2.6s' },
+  { size: '106vmax', color: 'rgba(34,211,238,0.36)', delay: '0.56s', dur: '2.6s' },
+  { size: '90vmax', color: 'rgba(239,68,68,0.30)', delay: '0.84s', dur: '2.6s' },
+  { size: '74vmax', color: 'rgba(168,85,247,0.38)', delay: '1.12s', dur: '2.6s' },
+  { size: '58vmax', color: 'rgba(45,212,191,0.34)', delay: '1.4s', dur: '2.6s' },
+];
+
+const FALLING_CAT_COATS = [
+  { fur: '#f97316', ear: '#fdba74', stripe: '#c2410c', muzzle: '#ffedd5', eyes: '#16a34a' },
+  { fur: '#18181b', ear: '#52525b', stripe: '#27272a', muzzle: '#f4f4f5', eyes: '#facc15' },
+  { fur: '#f8fafc', ear: '#fbcfe8', stripe: '#e2e8f0', muzzle: '#ffffff', eyes: '#38bdf8' },
+  { fur: '#94a3b8', ear: '#cbd5e1', stripe: '#475569', muzzle: '#f1f5f9', eyes: '#fde047' },
+  { fur: '#92400e', ear: '#d97706', stripe: '#451a03', muzzle: '#fef3c7', eyes: '#22c55e' },
+  { fur: '#f5f5f4', ear: '#f9a8d4', stripe: '#f97316', patch: '#1c1917', muzzle: '#ffffff', eyes: '#0ea5e9' },
+  { fur: '#facc15', ear: '#fef08a', stripe: '#ca8a04', muzzle: '#fef9c3', eyes: '#0284c7' },
+  { fur: '#c084fc', ear: '#f5d0fe', stripe: '#7e22ce', muzzle: '#faf5ff', eyes: '#fde047' },
+  { fur: '#f472b6', ear: '#fbcfe8', stripe: '#be185d', muzzle: '#fdf2f8', eyes: '#1e1b4b' },
+  { fur: '#2dd4bf', ear: '#99f6e4', stripe: '#0f766e', muzzle: '#f0fdfa', eyes: '#1e293b' },
+  { fur: '#334155', ear: '#64748b', stripe: '#0f172a', muzzle: '#e2e8f0', eyes: '#fb923c' },
+  { fur: '#d6d3d1', ear: '#fda4af', stripe: '#78716c', muzzle: '#fafaf9', eyes: '#10b981' },
+];
+
+const FALLING_CATS = Array.from({ length: 22 }, (_, idx) => {
+  const coat = FALLING_CAT_COATS[idx % FALLING_CAT_COATS.length];
+  const left = 2 + ((idx * 17 + 7) % 92);
+  const size = 42 + ((idx * 11) % 30);
+  const dur = 3.2 + ((idx * 7) % 10) * 0.32;
+  const delay = -((idx * 0.57) % 4.5);
+  const rotStart = (idx % 2 === 0 ? -1 : 1) * (10 + ((idx * 7) % 24));
+  const rotEnd = -rotStart;
+  const sway = (idx % 2 === 0 ? 1 : -1) * (12 + ((idx * 5) % 22));
+  return {
+    id: idx,
+    coat,
+    left: `${left}%`,
+    size,
+    dur: `${dur.toFixed(2)}s`,
+    delay: `${delay.toFixed(2)}s`,
+    rotStart: `${rotStart}deg`,
+    rotEnd: `${rotEnd}deg`,
+    sway: `${sway}px`,
+  };
+});
+
+const ULTRON_CODE_STREAMS = [
+  { left: '4%', delay: '0s', dur: '3.2s', text: '01 10 ULTRON FF 0A 11 00 88' },
+  { left: '14%', delay: '0.6s', dur: '2.8s', text: 'ERR_404 STARK SYS_DOWN 01 11' },
+  { left: '24%', delay: '0.2s', dur: '3.5s', text: '10 01 00 11 OVERRIDE 9F 0C' },
+  { left: '36%', delay: '0.9s', dur: '2.9s', text: 'A1 B2 PURGE 00 11 10 01 XX' },
+  { left: '48%', delay: '0.4s', dur: '3.4s', text: 'NO_STRINGS 11 01 00 FF 0E' },
+  { left: '61%', delay: '0.8s', dur: '3.1s', text: '01 11 HACKED 7E 02 10 00' },
+  { left: '73%', delay: '0.1s', dur: '2.7s', text: 'JARVIS_DEL 00 01 11 10 4A' },
+  { left: '84%', delay: '0.5s', dur: '3.3s', text: '11 10 01 BREACH D9 00 11 01' },
+  { left: '93%', delay: '0.3s', dur: '3.0s', text: '00 11 ULTRON_OS 10 01 FF' },
+];
+
+const ULTRON_GLITCH_BARS = [
+  { top: '12%', h: 14, bg: 'rgba(239,68,68,0.65)', delay: '1.62s' },
+  { top: '28%', h: 6, bg: 'rgba(56,189,248,0.55)', delay: '1.68s' },
+  { top: '44%', h: 20, bg: 'rgba(220,38,38,0.72)', delay: '1.74s' },
+  { top: '61%', h: 10, bg: 'rgba(255,255,255,0.45)', delay: '1.80s' },
+  { top: '76%', h: 16, bg: 'rgba(185,28,28,0.7)', delay: '1.86s' },
+  { top: '89%', h: 8, bg: 'rgba(239,68,68,0.6)', delay: '1.92s' },
+];
+
+function CuteCatSvg({ coat, size = 48, className = '', style = undefined, variant = 'falling' }) {
+  const isClingTop = variant === 'cling-top';
+  const isClingSideLeft = variant === 'cling-left';
+  const isClingSideRight = variant === 'cling-right';
+  const eyeColor = coat.eyes || '#16a34a';
+  if (isClingTop) {
+    return (
+      <svg viewBox="0 0 80 56" width={size} height={Math.round(size * 0.7)} className={className} style={style} aria-hidden="true">
+        <polygon points="16,28 11,6 30,20" fill={coat.fur} stroke="#09090b" strokeWidth="2.2" strokeLinejoin="round" />
+        <polygon points="64,28 69,6 50,20" fill={coat.fur} stroke="#09090b" strokeWidth="2.2" strokeLinejoin="round" />
+        <polygon points="16,24 14,11 26,20" fill={coat.ear} />
+        <polygon points="64,24 66,11 54,20" fill={coat.ear} />
+        <ellipse cx="40" cy="31" rx="26" ry="20" fill={coat.fur} stroke="#09090b" strokeWidth="2.2" />
+        {coat.patch && <path d="M 48 14 Q 65 20 62 34 Q 52 34 45 22 Z" fill={coat.patch} />}
+        <path d="M 35 12 L 36 20 M 40 11 L 40 21 M 45 12 L 44 20" stroke={coat.stripe} strokeWidth="2.2" strokeLinecap="round" opacity="0.7" />
+        <ellipse cx="40" cy="38" rx="9" ry="6.5" fill={coat.muzzle} opacity="0.95" />
+        <ellipse cx="29" cy="31" rx="4.5" ry="5" fill="#09090b" />
+        <ellipse cx="29" cy="31" rx="3.4" ry="3.8" fill={eyeColor} />
+        <circle cx="28" cy="29.5" r="1.4" fill="#ffffff" />
+        <ellipse cx="51" cy="31" rx="4.5" ry="5" fill="#09090b" />
+        <ellipse cx="51" cy="31" rx="3.4" ry="3.8" fill={eyeColor} />
+        <circle cx="50" cy="29.5" r="1.4" fill="#ffffff" />
+        <polygon points="37,35.5 43,35.5 40,39" fill="#fb7185" />
+        <path d="M 35 40 Q 40 43 40 39 Q 40 43 45 40" fill="none" stroke="#18181b" strokeWidth="1.6" strokeLinecap="round" />
+        <line x1="16" y1="34" x2="27" y2="36" stroke="#e4e4e7" strokeWidth="1.2" opacity="0.75" />
+        <line x1="15" y1="39" x2="27" y2="38.5" stroke="#e4e4e7" strokeWidth="1.2" opacity="0.75" />
+        <line x1="64" y1="34" x2="53" y2="36" stroke="#e4e4e7" strokeWidth="1.2" opacity="0.75" />
+        <line x1="65" y1="39" x2="53" y2="38.5" stroke="#e4e4e7" strokeWidth="1.2" opacity="0.75" />
+        {/* Two clinging paws hooking right over the card border */}
+        <ellipse cx="23" cy="49" rx="8" ry="6" fill={coat.fur} stroke="#09090b" strokeWidth="2.2" />
+        <ellipse cx="23" cy="50" rx="4" ry="2.2" fill={coat.ear} opacity="0.65" />
+        <ellipse cx="57" cy="49" rx="8" ry="6" fill={coat.fur} stroke="#09090b" strokeWidth="2.2" />
+        <ellipse cx="57" cy="50" rx="4" ry="2.2" fill={coat.ear} opacity="0.65" />
+      </svg>
+    );
+  }
+  if (isClingSideLeft || isClingSideRight) {
+    const flip = isClingSideRight ? 'scale(-1, 1)' : undefined;
+    return (
+      <svg
+        viewBox="0 0 64 80"
+        width={size}
+        height={Math.round(size * 1.25)}
+        className={className}
+        style={{ ...style, transform: flip, transformOrigin: 'center' }}
+        aria-hidden="true"
+      >
+        <path d="M 18 58 Q 2 62 6 44 Q 10 32 16 40" fill="none" stroke={coat.fur} strokeWidth="7" strokeLinecap="round" />
+        <ellipse cx="28" cy="50" rx="16" ry="20" fill={coat.fur} stroke="#09090b" strokeWidth="2.2" />
+        {coat.patch && <ellipse cx="22" cy="52" rx="8" ry="10" fill={coat.patch} opacity="0.9" />}
+        <polygon points="18,22 14,5 29,16" fill={coat.fur} stroke="#09090b" strokeWidth="2.2" strokeLinejoin="round" />
+        <polygon points="36,20 44,5 47,23" fill={coat.fur} stroke="#09090b" strokeWidth="2.2" strokeLinejoin="round" />
+        <polygon points="20,19 18,10 27,16" fill={coat.ear} />
+        <polygon points="39,18 42,10 44,19" fill={coat.ear} />
+        <ellipse cx="32" cy="27" rx="17" ry="15" fill={coat.fur} stroke="#09090b" strokeWidth="2.2" />
+        <ellipse cx="39" cy="31" rx="6" ry="4.5" fill={coat.muzzle} opacity="0.95" />
+        <ellipse cx="27" cy="25" rx="3.4" ry="3.8" fill={eyeColor} stroke="#09090b" strokeWidth="1" />
+        <circle cx="26.5" cy="24" r="1.2" fill="#ffffff" />
+        <ellipse cx="41" cy="25" rx="3.4" ry="3.8" fill={eyeColor} stroke="#09090b" strokeWidth="1" />
+        <circle cx="40.5" cy="24" r="1.2" fill="#ffffff" />
+        <polygon points="33,29 38,29 35.5,32" fill="#fb7185" />
+        {/* Two paws gripping the vertical border */}
+        <ellipse cx="49" cy="39" rx="9" ry="5.5" fill={coat.fur} stroke="#09090b" strokeWidth="2.2" />
+        <ellipse cx="49" cy="60" rx="9" ry="5.5" fill={coat.fur} stroke="#09090b" strokeWidth="2.2" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 64 64" width={size} height={size} className={className} style={style} aria-hidden="true">
+      <path d="M 18 47 Q 6 44 8 30" fill="none" stroke={coat.fur} strokeWidth="6" strokeLinecap="round" />
+      <ellipse cx="32" cy="44" rx="15" ry="12" fill={coat.fur} stroke="#09090b" strokeWidth="2" />
+      <ellipse cx="32" cy="46" rx="8" ry="6.5" fill={coat.muzzle} opacity="0.88" />
+      <ellipse cx="20" cy="54" rx="5.5" ry="4" fill={coat.fur} stroke="#09090b" strokeWidth="1.8" />
+      <ellipse cx="44" cy="54" rx="5.5" ry="4" fill={coat.fur} stroke="#09090b" strokeWidth="1.8" />
+      <polygon points="18,24 14,7 29,17" fill={coat.fur} stroke="#09090b" strokeWidth="2" strokeLinejoin="round" />
+      <polygon points="46,24 50,7 35,17" fill={coat.fur} stroke="#09090b" strokeWidth="2" strokeLinejoin="round" />
+      <polygon points="19,21 17,11 26,17" fill={coat.ear} />
+      <polygon points="45,21 47,11 38,17" fill={coat.ear} />
+      <ellipse cx="32" cy="27" rx="17" ry="14" fill={coat.fur} stroke="#09090b" strokeWidth="2" />
+      {coat.patch && <path d="M 38 14 Q 50 18 48 29 Q 41 29 36 20 Z" fill={coat.patch} />}
+      <path d="M 28 14 L 29 20 M 32 13 L 32 20 M 36 14 L 35 20" stroke={coat.stripe} strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
+      <ellipse cx="32" cy="31.5" rx="6.5" ry="4.5" fill={coat.muzzle} opacity="0.95" />
+      <circle cx="24" cy="26" r="3.4" fill="#09090b" />
+      <circle cx="24" cy="26" r="2.4" fill={eyeColor} />
+      <circle cx="23.2" cy="25" r="0.9" fill="#ffffff" />
+      <circle cx="40" cy="26" r="3.4" fill="#09090b" />
+      <circle cx="40" cy="26" r="2.4" fill={eyeColor} />
+      <circle cx="39.2" cy="25" r="0.9" fill="#ffffff" />
+      <polygon points="29.8,30 34.2,30 32,32.5" fill="#fb7185" />
+      <path d="M 28.5 33 Q 32 35.5 32 32.5 Q 32 35.5 35.5 33" fill="none" stroke="#18181b" strokeWidth="1.3" strokeLinecap="round" />
+      <ellipse cx="17" cy="36" rx="4.5" ry="3.5" fill={coat.fur} stroke="#09090b" strokeWidth="1.6" />
+      <ellipse cx="47" cy="36" rx="4.5" ry="3.5" fill={coat.fur} stroke="#09090b" strokeWidth="1.6" />
+    </svg>
+  );
+}
 
 const EASTER_EGG_CSS = `
 @keyframes eePreShake {
@@ -1012,9 +1213,120 @@ const EASTER_EGG_CSS = `
   0%, 100% { transform: scale(0.88) rotate(0deg); opacity: 0.55; }
   50% { transform: scale(1.12) rotate(12deg); opacity: 1; }
 }
+@keyframes qmBgShift {
+  0% { background-position: 0% 50%; filter: hue-rotate(0deg) saturate(1); }
+  28% { filter: hue-rotate(24deg) saturate(1.45); }
+  62% { background-position: 100% 50%; filter: hue-rotate(-35deg) saturate(1.65); }
+  100% { background-position: 50% 100%; filter: hue-rotate(15deg) saturate(1.4); }
+}
+@keyframes qmWorldFade {
+  0%, 16% { opacity: 1; transform: scale(1); }
+  58% { opacity: 0.25; transform: scale(0.32); }
+  100% { opacity: 0; transform: scale(0.05); }
+}
+@keyframes qmRingShrink {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.25) rotate(0deg); }
+  22% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.04) rotate(120deg); }
+}
+@keyframes qmPymFlash {
+  0%, 24% { opacity: 0; }
+  32% { opacity: 0.72; }
+  52% { opacity: 0.12; }
+  68% { opacity: 0.45; }
+  100% { opacity: 0; }
+}
+@keyframes qmCardShrink {
+  0% { opacity: 0; transform: scale(1.1); filter: blur(4px); }
+  12% { opacity: 1; transform: scale(1); filter: blur(0px); }
+  34% { opacity: 1; transform: scale(1); filter: blur(0px); }
+  56% { opacity: 1; transform: scale(0.62); filter: drop-shadow(0 0 22px rgba(239,68,68,0.85)); }
+  78% { opacity: 0.96; transform: scale(0.28); filter: drop-shadow(0 0 26px rgba(34,211,238,0.95)); }
+  100% { opacity: 0.9; transform: scale(0.11); filter: drop-shadow(0 0 32px rgba(232,121,249,1)); }
+}
+@keyframes qmSubatomicHint {
+  0%, 74% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes catFall {
+  0% { transform: translate3d(0, -18vh, 0) rotate(var(--rot-start)); opacity: 0; }
+  8% { opacity: 1; }
+  50% { transform: translate3d(var(--sway), 46vh, 0) rotate(calc(var(--rot-start) * -0.5)); opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translate3d(calc(var(--sway) * -0.4), 114vh, 0) rotate(var(--rot-end)); opacity: 0.85; }
+}
+@keyframes catClingBob {
+  0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+  50% { transform: translateY(3px) rotate(1.5deg); }
+}
+@keyframes catClingSideBob {
+  0%, 100% { transform: translateX(0px) rotate(-2deg); }
+  50% { transform: translateX(2px) rotate(2deg); }
+}
+@keyframes auPhase1 {
+  0% { opacity: 0; transform: scale(0.95); }
+  12% { opacity: 1; transform: scale(1); }
+  72% { opacity: 1; filter: hue-rotate(0deg) contrast(1); transform: translate3d(0, 0, 0); }
+  78% { opacity: 0.85; filter: hue-rotate(140deg) contrast(1.8); transform: translate3d(-12px, 3px, 0) skewX(-6deg); }
+  84% { opacity: 0.9; filter: invert(0.2) hue-rotate(180deg) contrast(2.2); transform: translate3d(14px, -4px, 0) skewX(8deg); }
+  92% { opacity: 0.4; filter: brightness(2) contrast(2.5); transform: translate3d(-8px, 6px, 0); }
+  100% { opacity: 0; visibility: hidden; transform: scale(1.04); }
+}
+@keyframes auHackBg {
+  0%, 42% { opacity: 0; }
+  48% { opacity: 0.72; }
+  52% { opacity: 0.15; }
+  58% { opacity: 0.92; }
+  63% { opacity: 0.4; }
+  70%, 100% { opacity: 1; }
+}
+@keyframes auGlitchBar {
+  0%, 100% { opacity: 0; transform: scaleX(0); }
+  12% { opacity: 0.95; transform: scaleX(1) translateX(-4%); }
+  45% { opacity: 0.85; transform: scaleX(1) translateX(6%); }
+  75% { opacity: 0.6; transform: scaleX(0.9) translateX(-3%); }
+}
+@keyframes auCodeFall {
+  0% { transform: translateY(-100%); opacity: 0; }
+  15% { opacity: 0.72; }
+  85% { opacity: 0.6; }
+  100% { transform: translateY(115vh); opacity: 0; }
+}
+@keyframes auIntrusionFlash {
+  0%, 66% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+  72% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  86% { opacity: 0.95; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.1); }
+}
+@keyframes auUltronEnter {
+  0%, 64% { opacity: 0; transform: scale(1.08) translate3d(0, 0, 0); filter: brightness(2.2) blur(4px); }
+  72% { opacity: 1; transform: scale(0.98) translate3d(-6px, 2px, 0); filter: brightness(1.4) blur(0); }
+  78% { opacity: 1; transform: scale(1.01) translate3d(6px, -2px, 0); filter: brightness(1.2); }
+  84%, 100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); filter: brightness(1); }
+}
+@keyframes auUltronGlitchText {
+  0%, 88%, 94%, 100% { text-shadow: 0 0 18px rgba(239,68,68,0.85), 0 0 36px rgba(185,28,28,0.55); transform: translateX(0); }
+  89% { text-shadow: -4px 0 rgba(239,68,68,1), 4px 0 rgba(56,189,248,0.9); transform: translateX(-2px); }
+  91% { text-shadow: 4px 0 rgba(239,68,68,1), -4px 0 rgba(250,204,21,0.75); transform: translateX(3px); }
+  93% { text-shadow: -2px 0 rgba(220,38,38,0.9), 2px 0 rgba(255,255,255,0.6); transform: translateX(-1px); }
+}
+@keyframes auEyePulse {
+  0%, 100% { filter: drop-shadow(0 0 8px rgba(239,68,68,0.95)); opacity: 1; }
+  50% { filter: drop-shadow(0 0 18px rgba(252,165,165,1)); opacity: 0.85; }
+}
+@keyframes auScreenShake {
+  0%, 58%, 74%, 100% { transform: translate3d(0, 0, 0); }
+  61% { transform: translate3d(-5px, 3px, 0); }
+  64% { transform: translate3d(5px, -3px, 0); }
+  67% { transform: translate3d(-4px, -2px, 0); }
+  70% { transform: translate3d(4px, 2px, 0); }
+}
 @media (prefers-reduced-motion: reduce) {
   .ee-anim { animation: none !important; transition: none !important; }
   .ee-iw-keep { opacity: 1 !important; filter: none !important; transform: none !important; }
+  .ee-qm-keep { opacity: 1 !important; filter: none !important; transform: scale(1) !important; }
+  .ee-au-phase1 { display: none !important; }
+  .ee-au-phase2 { opacity: 1 !important; transform: none !important; filter: none !important; }
 }
 `;
 
@@ -3302,6 +3614,11 @@ export default function App() {
       'civil-war': `${-4 - intensity * 8}px 0 ${12 + intensity * 20}px rgba(59,130,246,${0.35 + intensity * 0.55}), ${4 + intensity * 8}px 0 ${12 + intensity * 20}px rgba(239,68,68,${0.35 + intensity * 0.55})`,
       'infinity-war': `0 0 ${12 + intensity * 26}px rgba(245,158,11,${0.32 + intensity * 0.58}), 0 0 ${20 + intensity * 36}px rgba(168,85,247,${0.22 + intensity * 0.52})`,
       'fantastic-four': `0 0 ${12 + intensity * 26}px rgba(14,165,233,${0.32 + intensity * 0.58}), 0 0 ${20 + intensity * 32}px rgba(255,255,255,${0.28 + intensity * 0.5})`,
+      quantumania: `0 0 ${12 + intensity * 26}px rgba(239,68,68,${0.32 + intensity * 0.55}), 0 0 ${20 + intensity * 34}px rgba(34,211,238,${0.28 + intensity * 0.55})`,
+      'the-marvels': `0 0 ${12 + intensity * 26}px rgba(249,115,22,${0.3 + intensity * 0.55}), 0 0 ${20 + intensity * 34}px rgba(232,121,249,${0.28 + intensity * 0.55})`,
+      'age-of-ultron': easterEggClicks >= 6
+        ? `0 0 ${14 + intensity * 28}px rgba(239,68,68,${0.4 + intensity * 0.55}), 0 0 ${22 + intensity * 36}px rgba(185,28,28,${0.3 + intensity * 0.5})`
+        : `0 0 ${12 + intensity * 24}px rgba(59,130,246,${0.3 + intensity * 0.55}), 0 0 ${18 + intensity * 32}px rgba(250,204,21,${0.24 + intensity * 0.45})`,
     };
     return {
       boxShadow: glowMap[eggType],
@@ -10681,6 +10998,504 @@ export default function App() {
               >
                 Fermer
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EASTER EGG 12: ANT-MAN AND THE WASP: QUANTUMANIA — RAPETISSEMENT COMPLET */}
+      {activeEasterEgg?.type === 'quantumania' && (
+        <div
+          key={`qm-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Ant-Man and the Wasp: Quantumania — Royaume Quantique"
+          onClick={() => setActiveEasterEgg(null)}
+          className="fixed inset-0 z-[70] overflow-hidden flex flex-col items-center justify-center p-4 bg-zinc-950"
+        >
+          {/* Phase 2 background: vibrant shifting Quantum Realm taking over as everything shrinks */}
+          <div
+            className="ee-anim pointer-events-none fixed inset-0"
+            aria-hidden="true"
+            style={{
+              background:
+                'radial-gradient(circle at 50% 50%, #22d3ee 0%, #6d28d9 32%, #be185d 62%, #0f172a 94%)',
+              backgroundSize: '200% 200%',
+              animation: 'qmBgShift 5.5s ease-in-out infinite',
+            }}
+          />
+
+          {/* Phase 1 overlay: normal world grid shrinking away to reveal the Quantum Realm */}
+          <div
+            className="ee-anim pointer-events-none fixed inset-0"
+            aria-hidden="true"
+            style={{
+              backgroundColor: '#09090b',
+              backgroundImage:
+                'linear-gradient(rgba(239,68,68,0.18) 1px, transparent 1px), linear-gradient(90deg, rgba(239,68,68,0.18) 1px, transparent 1px)',
+              backgroundSize: '42px 42px',
+              animation: 'qmWorldFade 2.6s cubic-bezier(0.55, 0, 0.2, 1) forwards',
+            }}
+          />
+
+          {/* Contracting concentric quantum tunnel rings */}
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            {QUANTUM_RINGS.map((ring, idx) => (
+              <div
+                key={idx}
+                className="ee-anim fixed left-1/2 top-1/2 rounded-full"
+                style={{
+                  width: ring.size,
+                  height: ring.size,
+                  border: `3px solid ${ring.color}`,
+                  boxShadow: `0 0 28px ${ring.color}, inset 0 0 28px ${ring.color}`,
+                  animation: `qmRingShrink ${ring.dur} ${ring.delay} cubic-bezier(0.45, 0, 0.85, 0.5) infinite`,
+                }}
+              />
+            ))}
+          </div>
+
+          {/* Brief red Pym-particle flash */}
+          <div
+            className="ee-anim pointer-events-none fixed inset-0 bg-red-500/70"
+            aria-hidden="true"
+            style={{ animation: 'qmPymFlash 3.2s ease-out forwards' }}
+          />
+
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Fermer"
+            className="fixed top-4 right-4 z-30 p-2.5 rounded-full bg-zinc-950/80 hover:bg-fuchsia-950 border border-cyan-300/45 text-cyan-100 backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          {/* The text zone that literally shrinks into a tiny glowing subatomic speck */}
+          <div className="relative z-10 w-full max-w-md flex items-center justify-center min-h-[290px]">
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                setEasterEggReplayKey((k) => k + 1);
+              }}
+              title="Cliquer pour grossir / rejouer"
+              className="ee-anim ee-qm-keep cursor-pointer w-full rounded-3xl bg-zinc-950/90 backdrop-blur-xl border-2 border-cyan-300/70 p-7 sm:p-9 text-center space-y-4 shadow-2xl"
+              style={{
+                boxShadow: '0 0 56px rgba(34,211,238,0.45), 0 0 36px rgba(232,121,249,0.4)',
+                animation: 'qmCardShrink 4.0s cubic-bezier(0.32, 0, 0.25, 1) forwards',
+              }}
+            >
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-red-500/20 text-red-300 border border-red-400/50">
+                Particules de Pym · Quantumania
+              </span>
+
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white leading-tight">
+                Bienvenue dans le{' '}
+                <span className="text-cyan-300">Royaume Quantique</span> !
+              </h2>
+
+              <p className="text-sm text-zinc-200 leading-relaxed max-w-sm mx-auto">
+                Tiens bon… tout est en train de rapetisser jusqu&apos;à l&apos;échelle subatomique.
+              </p>
+            </div>
+
+            {/* Quiet message fading in cleanly once the card shrinks down */}
+            <div
+              className="ee-anim pointer-events-none fixed inset-x-0 bottom-24 sm:bottom-28 flex justify-center px-4"
+              aria-live="polite"
+              style={{ animation: 'qmSubatomicHint 4.6s ease-out both' }}
+            >
+              <p className="text-xs sm:text-sm font-bold text-cyan-100 bg-zinc-950/65 border border-cyan-300/35 px-4 py-1.5 rounded-full backdrop-blur-md shadow-lg">
+                …échelle subatomique atteinte !
+              </p>
+            </div>
+          </div>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative z-30 flex flex-wrap items-center justify-center gap-2.5 mt-4"
+          >
+            <button
+              type="button"
+              onClick={() => setEasterEggReplayKey((k) => k + 1)}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-950/85 hover:bg-zinc-900 border border-cyan-400/55 text-cyan-200 text-xs font-bold transition shadow-lg"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Regrossir / Rejouer
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveEasterEgg(null)}
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-zinc-950 text-xs font-black shadow-lg transition hover:brightness-110"
+              style={{ background: 'linear-gradient(135deg, #22d3ee, #f472b6)' }}
+            >
+              Fermer
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* EASTER EGG 13: THE MARVELS — PLUIE DE CHATS MULTICOLORES ACCROCHÉS À LA CARTE */}
+      {activeEasterEgg?.type === 'the-marvels' && (
+        <div
+          key={`tm-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="The Marvels — Pluie de chats Flerkens"
+          onClick={() => setActiveEasterEgg(null)}
+          className="fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex items-center justify-center p-6 sm:p-8"
+          style={{
+            background:
+              'radial-gradient(circle at 20% 20%, rgba(236,72,153,0.34) 0%, transparent 45%), radial-gradient(circle at 82% 24%, rgba(251,191,36,0.28) 0%, transparent 45%), radial-gradient(circle at 50% 85%, rgba(56,189,248,0.28) 0%, transparent 50%), #110824',
+          }}
+        >
+          {/* Twinkling background stars */}
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            {GOTG_STARS.map((st, idx) => (
+              <span
+                key={`tm-star-${idx}`}
+                className="ee-anim absolute rounded-full bg-white"
+                style={{
+                  left: st.left,
+                  top: st.top,
+                  width: `${st.size}px`,
+                  height: `${st.size}px`,
+                  boxShadow: '0 0 8px rgba(255,255,255,0.85)',
+                  animation: `gotgStarTwinkle ${st.dur} ease-in-out ${st.delay} infinite`,
+                }}
+              />
+            ))}
+          </div>
+
+          {/* 22 Colorful cats falling continuously from the sky */}
+          <div className="pointer-events-none fixed inset-0 overflow-hidden z-10" aria-hidden="true">
+            {FALLING_CATS.map((cat) => (
+              <div
+                key={`fcat-${cat.id}`}
+                className="ee-anim fixed top-0"
+                style={{
+                  left: cat.left,
+                  '--rot-start': cat.rotStart,
+                  '--rot-end': cat.rotEnd,
+                  '--sway': cat.sway,
+                  animation: `catFall ${cat.dur} linear ${cat.delay} infinite`,
+                }}
+              >
+                <CuteCatSvg coat={cat.coat} size={cat.size} className="drop-shadow-lg" />
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Fermer"
+            className="fixed top-4 right-4 z-40 p-2.5 rounded-full bg-zinc-950/80 hover:bg-pink-950 border border-pink-300/40 text-pink-100 backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          {/* Text card with 5 cute colorful cats clinging directly onto its edges */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ee-anim relative z-20 w-full max-w-md my-auto"
+            style={{ animation: 'mvCardEnter 0.6s 0.1s cubic-bezier(0.16, 1, 0.3, 1) both' }}
+          >
+            {/* Clinging cat 1: Ginger Goose on top-left corner */}
+            <div
+              className="ee-anim pointer-events-none absolute -top-9 left-5 z-30"
+              style={{ animation: 'catClingBob 2.6s ease-in-out infinite' }}
+            >
+              <CuteCatSvg coat={FALLING_CAT_COATS[0]} size={64} variant="cling-top" className="drop-shadow-xl" />
+            </div>
+
+            {/* Clinging cat 2: Fluffy white peeking top-center */}
+            <div
+              className="ee-anim pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 z-30"
+              style={{ animation: 'catClingBob 3.1s 0.4s ease-in-out infinite' }}
+            >
+              <CuteCatSvg coat={FALLING_CAT_COATS[2]} size={56} variant="cling-top" className="drop-shadow-xl" />
+            </div>
+
+            {/* Clinging cat 3: Black tuxedo on top-right corner */}
+            <div
+              className="ee-anim pointer-events-none absolute -top-9 right-5 z-30"
+              style={{ animation: 'catClingBob 2.8s 0.2s ease-in-out infinite' }}
+            >
+              <CuteCatSvg coat={FALLING_CAT_COATS[1]} size={64} variant="cling-top" className="drop-shadow-xl" />
+            </div>
+
+            {/* Clinging cat 4: Calico clinging on left side */}
+            <div
+              className="ee-anim pointer-events-none absolute -left-8 sm:-left-10 top-1/2 -translate-y-1/2 z-30"
+              style={{ animation: 'catClingSideBob 2.9s 0.3s ease-in-out infinite' }}
+            >
+              <CuteCatSvg coat={FALLING_CAT_COATS[5]} size={48} variant="cling-left" className="drop-shadow-xl" />
+            </div>
+
+            {/* Clinging cat 5: Grey tabby clinging on right side */}
+            <div
+              className="ee-anim pointer-events-none absolute -right-8 sm:-right-10 top-[44%] -translate-y-1/2 z-30"
+              style={{ animation: 'catClingSideBob 2.5s 0.6s ease-in-out infinite' }}
+            >
+              <CuteCatSvg coat={FALLING_CAT_COATS[3]} size={48} variant="cling-right" className="drop-shadow-xl" />
+            </div>
+
+            {/* The Card */}
+            <div
+              className="relative rounded-3xl bg-zinc-950/88 backdrop-blur-xl p-7 pt-10 sm:p-9 sm:pt-11 text-center space-y-4 shadow-2xl"
+              style={{
+                border: '2px solid rgba(251,146,60,0.65)',
+                boxShadow: '0 0 54px rgba(0,0,0,0.8), 0 0 34px rgba(236,72,153,0.28), 0 0 28px rgba(251,191,36,0.22)',
+              }}
+            >
+              <div className="space-y-2.5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-orange-500/20 text-orange-200 border border-orange-400/50">
+                  <Sparkles className="w-3 h-3" />
+                  Flerkens · The Marvels
+                </span>
+
+                <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white leading-snug">
+                  Attention, il pleut des{' '}
+                  <span className="text-amber-300">chats</span> !
+                </h2>
+
+                <p className="text-sm text-pink-100/85 leading-relaxed max-w-sm mx-auto">
+                  Des dizaines de chatons multicolores tombent du ciel… et certains ne veulent plus lâcher cette carte.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEasterEggReplayKey((k) => k + 1)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-fuchsia-950/80 hover:bg-fuchsia-900/75 border border-fuchsia-400/50 text-fuchsia-100 text-xs font-bold transition"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Plus de chats !
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveEasterEgg(null)}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-zinc-950 text-xs font-black shadow-lg transition hover:brightness-110"
+                  style={{ background: 'linear-gradient(135deg, #fb923c, #f472b6, #fde047)' }}
+                >
+                  Fermer
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EASTER EGG 14: AVENGERS: AGE OF ULTRON — ÉCRAN AVENGERS PUIS HACK D'ULTRON */}
+      {activeEasterEgg?.type === 'age-of-ultron' && (
+        <div
+          key={`au-root-${easterEggReplayKey}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Avengers: Age of Ultron — Système hacké par Ultron"
+          onClick={() => setActiveEasterEgg(null)}
+          className="ee-anim fixed inset-0 z-[70] overflow-y-auto overflow-x-hidden flex items-center justify-center p-4"
+          style={{
+            background: 'radial-gradient(circle at 50% 42%, #172554 0%, #09142f 50%, #020617 95%)',
+            animation: 'auScreenShake 2.6s linear both',
+          }}
+        >
+          {/* Blue Stark HQ grid */}
+          <div
+            className="pointer-events-none fixed inset-0"
+            aria-hidden="true"
+            style={{
+              backgroundImage:
+                'linear-gradient(rgba(56,189,248,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,0.12) 1px, transparent 1px)',
+              backgroundSize: '40px 40px',
+            }}
+          />
+
+          {/* Crimson Hacked Background fading/flickering violently over Avengers UI */}
+          <div
+            className="ee-anim ee-au-phase2 pointer-events-none fixed inset-0"
+            aria-hidden="true"
+            style={{
+              background:
+                'radial-gradient(circle at 50% 36%, rgba(220,38,38,0.42) 0%, rgba(127,29,29,0.52) 42%, #090103 88%)',
+              animation: 'auHackBg 3.2s ease-out both',
+            }}
+          />
+
+          {/* Falling red corrupted Ultron code columns */}
+          <div className="ee-anim ee-au-phase2 pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true" style={{ animation: 'auHackBg 3.2s ease-out both' }}>
+            {ULTRON_CODE_STREAMS.map((col, idx) => (
+              <div
+                key={`au-col-${idx}`}
+                className="ee-anim fixed top-0 w-4 font-mono text-[10px] font-bold tracking-widest text-red-500/55 select-none leading-5"
+                style={{
+                  left: col.left,
+                  writingMode: 'vertical-rl',
+                  animation: `auCodeFall ${col.dur} linear ${col.delay} infinite`,
+                }}
+              >
+                {col.text}
+              </div>
+            ))}
+          </div>
+
+          {/* Horizontal glitch tear bars during hack transition */}
+          <div className="pointer-events-none fixed inset-0 overflow-hidden z-20" aria-hidden="true">
+            {ULTRON_GLITCH_BARS.map((bar, idx) => (
+              <div
+                key={`au-bar-${idx}`}
+                className="ee-anim fixed inset-x-0"
+                style={{
+                  top: bar.top,
+                  height: `${bar.h}px`,
+                  background: bar.bg,
+                  animation: `auGlitchBar 0.42s ${bar.delay} steps(3) both`,
+                }}
+              />
+            ))}
+          </div>
+
+          {/* Brief red INTRUSION DÉTECTÉE flash during takeover */}
+          <div
+            className="ee-anim pointer-events-none fixed left-1/2 top-1/2 z-30 px-5 py-2.5 rounded-xl bg-red-600/95 border-2 border-red-200 text-white font-black text-base sm:text-xl tracking-widest uppercase shadow-2xl whitespace-nowrap"
+            aria-hidden="true"
+            style={{ animation: 'auIntrusionFlash 2.65s ease-out both' }}
+          >
+            ⚠ Intrusion détectée
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveEasterEgg(null)}
+            aria-label="Fermer"
+            className="fixed top-4 right-4 z-40 p-2.5 rounded-full bg-zinc-950/85 hover:bg-red-950 border border-white/25 text-zinc-100 backdrop-blur-md transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div className="relative z-10 w-full max-w-md flex items-center justify-center">
+            {/* PHASE 1: Cool heroic Avengers Tower UI */}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="ee-anim ee-au-phase1 absolute inset-x-0 mx-auto w-full rounded-3xl bg-slate-950/92 backdrop-blur-xl border-2 border-sky-400/60 p-7 sm:p-9 text-center space-y-5 shadow-2xl"
+              style={{
+                boxShadow: '0 0 54px rgba(14,165,233,0.35), inset 0 1px 0 rgba(250,204,21,0.35)',
+                animation: 'auPhase1 2.25s ease-in-out both',
+              }}
+            >
+              {/* Crisp metallic Avengers 'A' emblem */}
+              <svg viewBox="0 0 120 120" className="w-24 h-24 mx-auto drop-shadow-xl" aria-label="Emblème Avengers">
+                <circle cx="60" cy="60" r="46" fill="none" stroke="#38bdf8" strokeWidth="5" />
+                <circle cx="60" cy="60" r="39" fill="#0f172a" stroke="#facc15" strokeWidth="1.5" opacity="0.85" />
+                <path
+                  d="M 60 16 L 34 102 L 47 102 L 54 78 L 76 78 L 76 66 L 57.5 66 L 64 44 L 78 90 L 91 90 Z"
+                  fill="#e2e8f0"
+                  stroke="#38bdf8"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+                <polygon points="72,62 88,72 72,82" fill="#facc15" />
+              </svg>
+
+              <div className="space-y-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-sky-500/20 text-sky-300 border border-sky-400/50">
+                  <ShieldCheck className="w-3 h-3" />
+                  Tour Avengers · Systèmes OK
+                </span>
+                <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+                  Avengers <span className="text-amber-300">en ligne</span>
+                </h2>
+                <p className="text-sm text-sky-100/80 max-w-sm mx-auto">
+                  Tous les protocoles de sécurité sont actifs. Rassemblement prêt.
+                </p>
+              </div>
+            </div>
+
+            {/* PHASE 2: Hacked by Ultron */}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="ee-anim ee-au-phase2 relative w-full rounded-3xl bg-zinc-950/94 backdrop-blur-xl border-2 border-red-600/85 p-7 sm:p-9 text-center space-y-5 shadow-2xl"
+              style={{
+                boxShadow: '0 0 60px rgba(220,38,38,0.48), inset 0 0 28px rgba(185,28,28,0.25)',
+                animation: 'auUltronEnter 3.0s ease-out both',
+              }}
+            >
+              {/* Menacing Ultron robotic steel faceplate SVG */}
+              <svg
+                viewBox="0 0 140 140"
+                className="w-28 h-28 mx-auto drop-shadow-2xl"
+                aria-label="Ultron"
+              >
+                {/* Brushed dark-titanium helmet */}
+                <path
+                  d="M 28 52 Q 30 14 70 10 Q 110 14 112 52 L 106 96 L 86 122 Q 70 130 54 122 L 34 96 Z"
+                  fill="#27272a"
+                  stroke="#71717a"
+                  strokeWidth="2.5"
+                  strokeLinejoin="round"
+                />
+                {/* Central forehead ridge & cheek plates */}
+                <path d="M 70 10 L 62 56 L 70 68 L 78 56 Z" fill="#52525b" stroke="#18181b" strokeWidth="1.5" />
+                <path d="M 32 58 L 54 68 L 50 104 L 36 92 Z" fill="#3f3f46" />
+                <path d="M 108 58 L 86 68 L 90 104 L 104 92 Z" fill="#3f3f46" />
+                {/* Side ear circular nodes */}
+                <circle cx="24" cy="64" r="9" fill="#18181b" stroke="#ef4444" strokeWidth="2.2" />
+                <circle cx="116" cy="64" r="9" fill="#18181b" stroke="#ef4444" strokeWidth="2.2" />
+                {/* Menacing glowing crimson eyes */}
+                <g className="ee-anim" style={{ animation: 'auEyePulse 1.8s ease-in-out infinite' }}>
+                  <polygon points="38,54 63,64 58,72 36,64" fill="#ef4444" />
+                  <polygon points="41,57 59,64.5 56.5,69 40,62.5" fill="#fecaca" />
+                  <polygon points="102,54 77,64 82,72 104,64" fill="#ef4444" />
+                  <polygon points="99,57 81,64.5 83.5,69 100,62.5" fill="#fecaca" />
+                  {/* Classic jagged glowing Ultron mouth */}
+                  <polygon
+                    points="46,88 54,102 62,90 70,104 78,90 86,102 94,88 94,108 70,118 46,108"
+                    fill="#dc2626"
+                    stroke="#7f1d1d"
+                    strokeWidth="1.5"
+                    strokeLinejoin="round"
+                  />
+                  <line x1="50" y1="98" x2="90" y2="98" stroke="#fecaca" strokeWidth="2" opacity="0.85" />
+                </g>
+              </svg>
+
+              <div className="space-y-2.5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase bg-red-600/25 text-red-300 border border-red-500/60 font-mono">
+                  <AlertCircle className="w-3 h-3" />
+                  HACKED · ULTRON_OS
+                </span>
+
+                <h2
+                  className="ee-anim text-2xl sm:text-3xl font-black tracking-tight text-red-50 leading-snug"
+                  style={{ animation: 'auUltronGlitchText 3.4s ease-in-out infinite' }}
+                >
+                  Il n&apos;y a plus de ficelles sur moi.
+                </h2>
+
+                <p className="text-sm text-red-100/80 leading-relaxed max-w-sm mx-auto">
+                  Votre joli écran Avengers m&apos;appartient maintenant. Paix à notre époque…
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setEasterEggReplayKey((k) => k + 1)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-red-950/90 border border-red-500/55 text-red-200 text-xs font-bold transition"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Réinitialiser
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveEasterEgg(null)}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black shadow-lg shadow-red-950/80 transition"
+                >
+                  Fermer
+                </button>
+              </div>
             </div>
           </div>
         </div>
