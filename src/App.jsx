@@ -47,6 +47,11 @@ import {
   Download,
   ZoomIn,
   RefreshCw,
+  Heart,
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
+  ChevronsUp,
 } from 'lucide-react';
 import {
   doc,
@@ -351,6 +356,20 @@ function normalizeGroupCodes(list, fallbackSingle) {
   return out;
 }
 
+function normalizeWatchlist(raw, validSet = null) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    const id = typeof item === 'string' ? item.trim() : '';
+    if (!id || seen.has(id)) continue;
+    if (validSet && !validSet.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
 const LOCAL_STORAGE_KEY = 'marvelvault_data_v1';
 const POSTER_CACHE_KEY = 'marvelvault_posters_v1';
 
@@ -406,6 +425,10 @@ const UPCOMING_TITLES = [
     gradient: 'from-amber-800 via-red-950 to-zinc-950',
   },
 ];
+
+const ALL_WATCHABLE_ITEMS = [...ALL_TITLES, ...UPCOMING_TITLES];
+const WATCHABLE_ITEM_BY_ID = Object.fromEntries(ALL_WATCHABLE_ITEMS.map((item) => [item.id, item]));
+const VALID_WATCHABLE_ID_SET = new Set(Object.keys(WATCHABLE_ITEM_BY_ID));
 
 function generateGroupCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -814,6 +837,7 @@ export default function App() {
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [viewingsByMovie, setViewingsByMovie] = useState({});
   const [hypeByMovie, setHypeByMovie] = useState({});
+  const [watchlist, setWatchlist] = useState([]); // ordered array of item IDs (private per user)
   const [groupCode, setGroupCode] = useState(''); // currently active group
   const [groupCodes, setGroupCodes] = useState([]); // all joined/created groups
 
@@ -854,11 +878,19 @@ export default function App() {
   const [rankingMode, setRankingMode] = useState('personal'); // 'personal' | 'group'
   const [rankingGroupMinTwo, setRankingGroupMinTwo] = useState(false);
 
-  // Journal filter
+  // Watchlist filters & drag state
+  const [watchlistFilter, setWatchlistFilter] = useState('all'); // 'all' | 'unseen' | 'upcoming' | 'seen'
+  const [watchlistSearch, setWatchlistSearch] = useState('');
+  const [draggedWatchlistId, setDraggedWatchlistId] = useState(null);
+  const [dragOverWatchlistId, setDragOverWatchlistId] = useState(null);
+  const [watchlistToast, setWatchlistToast] = useState('');
+  const [confirmingClearSeenWl, setConfirmingClearSeenWl] = useState(false);
+
+  // Journal filter (now inside Statistiques)
   const [journalScope, setJournalScope] = useState('all');
 
   // Stats sub-tab
-  const [statsView, setStatsView] = useState('mcu-movies'); // 'mcu-movies' | 'mcu-full' | 'non-mcu' | 'insights' | 'group'
+  const [statsView, setStatsView] = useState('mcu-movies'); // 'mcu-movies' | 'mcu-full' | 'non-mcu' | 'insights' | 'journal' | 'group'
   const [nonMcuStatsScope, setNonMcuStatsScope] = useState('all'); // 'all' | 'movies' | 'series'
 
   // Group comparison / matrix states
@@ -891,12 +923,14 @@ export default function App() {
   const [newContext, setNewContext] = useState('Maison (Solo)');
   const [newNotes, setNewNotes] = useState('');
   const [newTags, setNewTags] = useState([]);
+  const [removeFromWatchlistOnSave, setRemoveFromWatchlistOnSave] = useState(false);
 
   const hasLoadedInitial = useRef(false);
   const ownedUsernameKeyRef = useRef('');
   const isRegisteringRef = useRef(false);
   const profileToastTimerRef = useRef(null);
   const hypeToastTimerRef = useRef(null);
+  const watchlistToastTimerRef = useRef(null);
   const userId = authUser?.uid || null;
 
   function showProfileToast(msg) {
@@ -1023,6 +1057,7 @@ export default function App() {
     return () => {
       if (profileToastTimerRef.current) clearTimeout(profileToastTimerRef.current);
       if (hypeToastTimerRef.current) clearTimeout(hypeToastTimerRef.current);
+      if (watchlistToastTimerRef.current) clearTimeout(watchlistToastTimerRef.current);
     };
   }, []);
 
@@ -1038,6 +1073,7 @@ export default function App() {
         if (saved.avatar && AVATAR_MAP[saved.avatar]) setAvatar(saved.avatar);
         if (saved.viewingsByMovie) setViewingsByMovie(saved.viewingsByMovie);
         if (saved.hypeByMovie && typeof saved.hypeByMovie === 'object') setHypeByMovie(saved.hypeByMovie);
+        if (Array.isArray(saved.watchlist)) setWatchlist(normalizeWatchlist(saved.watchlist, VALID_WATCHABLE_ID_SET));
         const codes = normalizeGroupCodes(saved.groupCodes, saved.groupCode);
         setGroupCodes(codes);
         if (saved.groupCode && codes.includes(String(saved.groupCode).toUpperCase())) {
@@ -1077,6 +1113,7 @@ export default function App() {
             setAvatar(data.avatar && AVATAR_MAP[data.avatar] ? data.avatar : '');
             setViewingsByMovie(data.viewingsByMovie || {});
             setHypeByMovie(data.hypeByMovie && typeof data.hypeByMovie === 'object' ? data.hypeByMovie : {});
+            setWatchlist(normalizeWatchlist(data.watchlist, VALID_WATCHABLE_ID_SET));
             const codes = normalizeGroupCodes(data.groupCodes, data.groupCode);
             setGroupCodes(codes);
             const active =
@@ -1121,6 +1158,7 @@ export default function App() {
                 email: user.email || '',
                 viewingsByMovie,
                 hypeByMovie,
+                watchlist,
                 groupCode: '',
                 groupCodes: [],
                 updatedAt: Date.now(),
@@ -1172,6 +1210,7 @@ export default function App() {
       avatar,
       viewingsByMovie,
       hypeByMovie,
+      watchlist,
       groupCode,
       groupCodes,
       updatedAt: Date.now(),
@@ -1188,7 +1227,7 @@ export default function App() {
         console.error('Erreur sauvegarde Firestore:', err)
       );
     }
-  }, [profileName, avatar, viewingsByMovie, hypeByMovie, groupCode, groupCodes, userId, cloudReady]);
+  }, [profileName, avatar, viewingsByMovie, hypeByMovie, watchlist, groupCode, groupCodes, userId, cloudReady]);
 
   // 4a. Listen to ALL joined Group Documents in real time (name, leader, exact member count)
   const groupCodesKey = groupCodes.join('|');
@@ -1427,6 +1466,7 @@ export default function App() {
                   email: authEmail.trim(),
                   viewingsByMovie,
                   hypeByMovie,
+                  watchlist,
                   groupCode: '',
                   groupCodes: [],
                   updatedAt: Date.now(),
@@ -1515,6 +1555,10 @@ export default function App() {
     setGroupCompareSearch('');
     setDuelMemberA('');
     setDuelMemberB('');
+    setWatchlist([]);
+    setWatchlistFilter('all');
+    setWatchlistSearch('');
+    setConfirmingClearSeenWl(false);
   }
 
   const allMovies = ALL_TITLES;
@@ -2577,6 +2621,7 @@ export default function App() {
     setNewContext('Maison (Solo)');
     setNewNotes('');
     setNewTags([]);
+    setRemoveFromWatchlistOnSave(selectedMovieId ? (viewingsByMovie[selectedMovieId] || []).length === 0 : false);
   }, [selectedMovieId]);
 
   function getPosterForMovie(movie) {
@@ -2607,6 +2652,147 @@ export default function App() {
     setNewContext('Maison (Solo)');
     setNewNotes('');
     setNewTags([]);
+  }
+
+  const watchlistSet = useMemo(() => new Set(watchlist), [watchlist]);
+
+  const watchlistItems = useMemo(() => {
+    return watchlist
+      .map((id, index) => {
+        const item = WATCHABLE_ITEM_BY_ID[id];
+        if (!item) return null;
+        const vList = viewingsByMovie[id] || [];
+        const avg = getMovieAverage(vList);
+        const myHype = hypeByMovie[id] || null;
+        return {
+          id,
+          index,
+          item,
+          isUpcoming: Boolean(item.upcoming),
+          isSeen: !item.upcoming && vList.length > 0,
+          viewingsCount: vList.length,
+          avg,
+          myHype,
+        };
+      })
+      .filter(Boolean);
+  }, [watchlist, viewingsByMovie, hypeByMovie]);
+
+  const seenInWatchlistCount = useMemo(
+    () => watchlistItems.filter((w) => w.isSeen).length,
+    [watchlistItems]
+  );
+
+  const canReorderWatchlist = watchlistFilter === 'all' && !watchlistSearch.trim();
+
+  const filteredWatchlistItems = useMemo(() => {
+    const q = watchlistSearch.trim().toLowerCase();
+    return watchlistItems.filter((entry) => {
+      if (watchlistFilter === 'unseen' && (entry.isUpcoming || entry.isSeen)) return false;
+      if (watchlistFilter === 'upcoming' && !entry.isUpcoming) return false;
+      if (watchlistFilter === 'seen' && !entry.isSeen) return false;
+      if (q) {
+        const m = entry.item;
+        const matchTitle = m.title.toLowerCase().includes(q);
+        const matchSeries = (m.seriesTitle || '').toLowerCase().includes(q);
+        const matchFr = (m.franchise || '').toLowerCase().includes(q);
+        const matchYear = String(m.year).includes(q);
+        if (!matchTitle && !matchSeries && !matchFr && !matchYear) return false;
+      }
+      return true;
+    });
+  }, [watchlistItems, watchlistFilter, watchlistSearch]);
+
+  function showWatchlistToast(msg) {
+    if (watchlistToastTimerRef.current) clearTimeout(watchlistToastTimerRef.current);
+    setWatchlistToast(msg);
+    watchlistToastTimerRef.current = setTimeout(() => setWatchlistToast(''), 2200);
+  }
+
+  function toggleWatchlist(movieId, customLabel) {
+    const item = WATCHABLE_ITEM_BY_ID[movieId];
+    if (!item) return;
+    const label = customLabel || item.title;
+    setWatchlist((prev) => {
+      if (prev.includes(movieId)) {
+        showWatchlistToast(`Retiré de ta Watchlist : ${label}`);
+        return prev.filter((id) => id !== movieId);
+      }
+      showWatchlistToast(`Ajouté à ta Watchlist : ${label}`);
+      return [...prev, movieId];
+    });
+  }
+
+  function toggleSeriesFolderWatchlist(seasons, folderTitle) {
+    if (!seasons || seasons.length === 0) return;
+    const inList = seasons.filter((s) => watchlistSet.has(s.id));
+    if (inList.length > 0) {
+      const removeIds = new Set(inList.map((s) => s.id));
+      setWatchlist((prev) => prev.filter((id) => !removeIds.has(id)));
+      showWatchlistToast(
+        inList.length > 1
+          ? `${inList.length} saisons retirées de ta Watchlist`
+          : `Retiré de ta Watchlist : ${inList[0].title}`
+      );
+      return;
+    }
+    const target = seasons.find((s) => (viewingsByMovie[s.id] || []).length === 0) || seasons[0];
+    setWatchlist((prev) => (prev.includes(target.id) ? prev : [...prev, target.id]));
+    showWatchlistToast(`Ajouté à ta Watchlist : ${target.title || folderTitle}`);
+  }
+
+  function moveWatchlistItem(movieId, direction) {
+    setWatchlist((prev) => {
+      const idx = prev.indexOf(movieId);
+      if (idx === -1) return prev;
+      const next = [...prev];
+      if (direction === 'top') {
+        if (idx === 0) return prev;
+        next.splice(idx, 1);
+        next.unshift(movieId);
+        return next;
+      }
+      if (direction === 'up') {
+        if (idx === 0) return prev;
+        [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+        return next;
+      }
+      if (direction === 'down') {
+        if (idx >= next.length - 1) return prev;
+        [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+        return next;
+      }
+      return prev;
+    });
+  }
+
+  function reorderWatchlistItem(draggedId, targetId) {
+    if (!draggedId || !targetId || draggedId === targetId) return;
+    setWatchlist((prev) => {
+      const fromIdx = prev.indexOf(draggedId);
+      const toIdx = prev.indexOf(targetId);
+      if (fromIdx === -1 || toIdx === -1) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
+  }
+
+  function handleClearSeenFromWatchlist() {
+    const seenIds = new Set(
+      watchlist.filter((id) => {
+        const it = WATCHABLE_ITEM_BY_ID[id];
+        return it && !it.upcoming && (viewingsByMovie[id] || []).length > 0;
+      })
+    );
+    if (seenIds.size === 0) {
+      setConfirmingClearSeenWl(false);
+      return;
+    }
+    setWatchlist((prev) => prev.filter((id) => !seenIds.has(id)));
+    setConfirmingClearSeenWl(false);
+    showWatchlistToast(`${seenIds.size} titre${seenIds.size > 1 ? 's' : ''} déjà vu${seenIds.size > 1 ? 's' : ''} retiré${seenIds.size > 1 ? 's' : ''}`);
   }
 
   function handleAddViewing(e) {
@@ -2646,6 +2832,10 @@ export default function App() {
       ...prev,
       [selectedMovie.id]: [...(prev[selectedMovie.id] || []), entry],
     }));
+    if (removeFromWatchlistOnSave && watchlistSet.has(selectedMovie.id)) {
+      setWatchlist((prev) => prev.filter((id) => id !== selectedMovie.id));
+      showWatchlistToast(`Visionnement ajouté · retiré de ta Watchlist`);
+    }
     setNewNotes('');
     setNewTags([]);
     setNewHasDate(false);
@@ -2733,6 +2923,22 @@ export default function App() {
                 Définir ma hype
               </span>
             )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleWatchlist(item.id);
+              }}
+              title={watchlistSet.has(item.id) ? 'Retirer de ma Watchlist' : 'Ajouter à ma Watchlist'}
+              aria-label={watchlistSet.has(item.id) ? 'Retirer de ma Watchlist' : 'Ajouter à ma Watchlist'}
+              className={`p-1.5 rounded-full backdrop-blur border transition active:scale-90 shrink-0 ${
+                watchlistSet.has(item.id)
+                  ? 'bg-rose-600/90 border-rose-400 text-white shadow-lg shadow-rose-950/60'
+                  : 'bg-zinc-950/80 border-zinc-700/80 text-zinc-200 hover:border-rose-400 hover:text-rose-300'
+              }`}
+            >
+              <Heart className={`w-3.5 h-3.5 ${watchlistSet.has(item.id) ? 'fill-current' : ''}`} />
+            </button>
           </div>
         </div>
 
@@ -3130,7 +3336,7 @@ export default function App() {
           {[
             { id: 'catalogue', label: 'Catalogue', icon: Film },
             { id: 'classement', label: 'Classement Top', icon: Trophy },
-            { id: 'journal', label: 'Journal', icon: BookOpen },
+            { id: 'watchlist', label: 'Watchlist', icon: Heart, badge: watchlist.length > 0 ? watchlist.length : null },
             { id: 'stats', label: 'Statistiques', icon: BarChart3 },
             { id: 'amis', label: 'Amis & Groupe', icon: Users },
           ].map((tab) => {
@@ -3146,8 +3352,15 @@ export default function App() {
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className={`w-4 h-4 ${tab.id === 'watchlist' && tab.badge ? 'fill-rose-500/80 text-rose-400' : ''}`} />
                 {tab.label}
+                {tab.badge !== null && tab.badge !== undefined && (
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                    active ? 'bg-red-500/25 text-red-200' : 'bg-zinc-800 text-zinc-300'
+                  }`}>
+                    {tab.badge}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -3375,6 +3588,27 @@ export default function App() {
                                   Ouvrir · {card.totalCount} S
                                 </span>
                               )}
+                              {(() => {
+                                const hasSeasonInWl = card.seasons.some((s) => watchlistSet.has(s.id));
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleSeriesFolderWatchlist(card.seasons, card.title);
+                                    }}
+                                    title={hasSeasonInWl ? 'Retirer de ma Watchlist' : 'Ajouter à ma Watchlist (prochaine saison non vue)'}
+                                    aria-label={hasSeasonInWl ? 'Retirer de ma Watchlist' : 'Ajouter à ma Watchlist'}
+                                    className={`p-1.5 rounded-full backdrop-blur border transition active:scale-90 shrink-0 ${
+                                      hasSeasonInWl
+                                        ? 'bg-rose-600/90 border-rose-400 text-white shadow-lg shadow-rose-950/60'
+                                        : 'bg-zinc-950/80 border-zinc-700/80 text-zinc-200 hover:border-rose-400 hover:text-rose-300'
+                                    }`}
+                                  >
+                                    <Heart className={`w-3.5 h-3.5 ${hasSeasonInWl ? 'fill-current' : ''}`} />
+                                  </button>
+                                );
+                              })()}
                             </div>
                           </div>
 
@@ -3450,6 +3684,22 @@ export default function App() {
                               Non vu
                             </span>
                           )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleWatchlist(movie.id);
+                            }}
+                            title={watchlistSet.has(movie.id) ? 'Retirer de ma Watchlist' : 'Ajouter à ma Watchlist'}
+                            aria-label={watchlistSet.has(movie.id) ? 'Retirer de ma Watchlist' : 'Ajouter à ma Watchlist'}
+                            className={`p-1.5 rounded-full backdrop-blur border transition active:scale-90 shrink-0 ${
+                              watchlistSet.has(movie.id)
+                                ? 'bg-rose-600/90 border-rose-400 text-white shadow-lg shadow-rose-950/60'
+                                : 'bg-zinc-950/80 border-zinc-700/80 text-zinc-200 hover:border-rose-400 hover:text-rose-300'
+                            }`}
+                          >
+                            <Heart className={`w-3.5 h-3.5 ${watchlistSet.has(movie.id) ? 'fill-current' : ''}`} />
+                          </button>
                         </div>
                       </div>
 
@@ -3678,80 +3928,330 @@ export default function App() {
           );
         })()}
 
-        {/* TAB 3: JOURNAL */}
-        {activeTab === 'journal' && (
+        {/* TAB 3: WATCHLIST PERSONNELLE */}
+        {activeTab === 'watchlist' && (
           <div className="space-y-4">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-              {[
-                { id: 'all', label: 'Tout' },
-                { id: 'mcu-movie', label: 'Films MCU' },
-                { id: 'mcu-series', label: 'Séries MCU' },
-                { id: 'non-mcu-all', label: 'Hors-MCU' },
-              ].map((s) => (
+            {/* Header Card */}
+            <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Heart className="w-5 h-5 text-rose-500 fill-rose-500 shrink-0" />
+                  <h2 className="text-base sm:text-lg font-black">Ma Watchlist</h2>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/35">
+                    {watchlistItems.length} titre{watchlistItems.length > 1 ? 's' : ''}
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-400">
+                  Classée par ordre de priorité d'écoute (#1 = prochain à regarder). Liste privée, propre à ton compte.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
+                {seenInWatchlistCount > 0 && (
+                  confirmingClearSeenWl ? (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleClearSeenFromWatchlist}
+                        className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition"
+                      >
+                        Retirer {seenInWatchlistCount} vu{seenInWatchlistCount > 1 ? 's' : ''} ?
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingClearSeenWl(false)}
+                        className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold transition"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingClearSeenWl(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 hover:border-emerald-600/50 text-emerald-300 text-xs font-semibold transition"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Retirer les vus ({seenInWatchlistCount})
+                    </button>
+                  )
+                )}
                 <button
-                  key={s.id}
-                  onClick={() => setJournalScope(s.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
-                    journalScope === s.id
-                      ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
-                      : 'bg-zinc-900/70 text-zinc-300 border-zinc-800 hover:bg-zinc-800'
-                  }`}
+                  type="button"
+                  onClick={() => setActiveTab('catalogue')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-semibold transition"
                 >
-                  {s.label}
+                  <Plus className="w-3.5 h-3.5 text-rose-400" />
+                  Ajouter
                 </button>
-              ))}
+              </div>
             </div>
 
-            {journalEntries.length === 0 ? (
-              <div className="text-center py-16 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
-                <BookOpen className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
-                <p className="text-zinc-300 font-semibold">Ton journal de visionnements est vide ici</p>
+            {activeFriend && (
+              <div className="flex items-center gap-2 text-xs text-rose-200/90 bg-rose-950/30 border border-rose-800/40 rounded-xl px-3.5 py-2">
+                <Heart className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                <span>
+                  Cette Watchlist est <strong>ta liste personnelle</strong> ({profileName}) : elle reste propre à chaque utilisateur, même quand tu consultes le profil de <strong>{activeFriend.profileName}</strong>.
+                </span>
+              </div>
+            )}
+
+            {watchlistItems.length > 0 && (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2.5 bg-zinc-900/70 border border-zinc-800/80 p-3 rounded-xl">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={watchlistSearch}
+                      onChange={(e) => setWatchlistSearch(e.target.value)}
+                      placeholder="Rechercher dans ma Watchlist..."
+                      className="w-full pl-9 pr-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-lg text-xs focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    {[
+                      { id: 'all', label: `Tout (${watchlistItems.length})` },
+                      { id: 'unseen', label: 'À voir' },
+                      { id: 'upcoming', label: 'À venir (2027)' },
+                      { id: 'seen', label: 'Déjà vus' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setWatchlistFilter(opt.id)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                          watchlistFilter === opt.id
+                            ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
+                            : 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-600'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {!canReorderWatchlist ? (
+                  <p className="text-[11px] text-amber-300/90 px-1">
+                    Filtre actif — affiche « Tout » et vide la recherche pour réorganiser par glisser-déposer ou flèches.
+                  </p>
+                ) : watchlistItems.length > 1 ? (
+                  <p className="text-[11px] text-zinc-500 px-1">
+                    Utilise les flèches (ou le bouton <strong>#1</strong>) sur mobile, ou glisse-dépose les cartes sur ordinateur pour changer l'ordre de priorité.
+                  </p>
+                ) : null}
+              </div>
+            )}
+
+            {watchlistItems.length === 0 ? (
+              <div className="text-center py-14 px-4 bg-zinc-900/50 border border-zinc-800 rounded-2xl space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-rose-600/15 border border-rose-500/30 flex items-center justify-center mx-auto">
+                  <Heart className="w-6 h-6 text-rose-400" />
+                </div>
+                <div className="space-y-1 max-w-sm mx-auto">
+                  <p className="text-sm text-zinc-200 font-bold">Ta Watchlist est vide</p>
+                  <p className="text-xs text-zinc-400">
+                    Touche le cœur sur n'importe quel film, saison ou sortie à venir dans le Catalogue pour préparer ton ordre d'écoute.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('catalogue')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition"
+                >
+                  <Film className="w-4 h-4" />
+                  Parcourir le Catalogue
+                </button>
+              </div>
+            ) : filteredWatchlistItems.length === 0 ? (
+              <div className="text-center py-12 bg-zinc-900/50 border border-zinc-800 rounded-2xl space-y-2">
+                <Search className="w-8 h-8 text-zinc-600 mx-auto" />
+                <p className="text-xs font-semibold text-zinc-300">Aucun titre de ta Watchlist ne correspond à ce filtre.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWatchlistFilter('all');
+                    setWatchlistSearch('');
+                  }}
+                  className="text-xs text-rose-400 hover:text-rose-300 underline font-semibold"
+                >
+                  Réinitialiser les filtres
+                </button>
               </div>
             ) : (
-              <div className="space-y-3">
-                {journalEntries.map((entry) => {
-                  const poster = getPosterForMovie(entry.movie);
+              <div className="space-y-2.5">
+                {filteredWatchlistItems.map((entry) => {
+                  const m = entry.item;
+                  const poster = getPosterForMovie(m);
+                  const isFirst = entry.index === 0;
+                  const isLast = entry.index === watchlistItems.length - 1;
+                  const isDragging = draggedWatchlistId === entry.id;
+                  const isDragOver = dragOverWatchlistId === entry.id && draggedWatchlistId !== entry.id;
+                  const priorityColor =
+                    entry.index === 0
+                      ? 'bg-rose-600/25 text-rose-300 border-rose-500/60'
+                      : entry.index === 1
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/45'
+                      : entry.index === 2
+                      ? 'bg-orange-500/15 text-orange-300 border-orange-500/35'
+                      : 'bg-zinc-950 text-zinc-400 border-zinc-800';
+
                   return (
                     <div
                       key={entry.id}
-                      onClick={() => setSelectedMovieId(entry.movie.id)}
-                      className="bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700 rounded-xl p-4 flex gap-4 cursor-pointer transition"
+                      draggable={canReorderWatchlist}
+                      onDragStart={(e) => {
+                        if (!canReorderWatchlist) return;
+                        setDraggedWatchlistId(entry.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', entry.id);
+                      }}
+                      onDragOver={(e) => {
+                        if (!canReorderWatchlist) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (dragOverWatchlistId !== entry.id) setDragOverWatchlistId(entry.id);
+                      }}
+                      onDrop={(e) => {
+                        if (!canReorderWatchlist) return;
+                        e.preventDefault();
+                        const srcId = draggedWatchlistId || e.dataTransfer.getData('text/plain');
+                        if (srcId && srcId !== entry.id) {
+                          reorderWatchlistItem(srcId, entry.id);
+                        }
+                        setDraggedWatchlistId(null);
+                        setDragOverWatchlistId(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedWatchlistId(null);
+                        setDragOverWatchlistId(null);
+                      }}
+                      onClick={() => {
+                        if (entry.isUpcoming) {
+                          setSelectedMovieId(null);
+                          setSelectedSeriesId(null);
+                          setSelectedUpcomingId(m.id);
+                        } else {
+                          setSelectedSeriesId(null);
+                          setSelectedMovieId(m.id);
+                        }
+                      }}
+                      className={`rounded-xl p-3 sm:p-3.5 border transition cursor-pointer flex flex-wrap sm:flex-nowrap items-center gap-3 ${
+                        isDragOver
+                          ? 'bg-rose-950/25 border-rose-400 ring-1 ring-rose-500/50'
+                          : isDragging
+                          ? 'opacity-50 bg-zinc-900 border-zinc-600'
+                          : 'bg-zinc-900/70 border-zinc-800 hover:border-zinc-700'
+                      }`}
                     >
-                      <div className="w-12 h-18 rounded-lg overflow-hidden bg-zinc-800 shrink-0">
-                        {poster && (
-                          <img src={poster} alt={entry.movie.title} className="w-full h-full object-cover" />
+                      {/* Drag handle (desktop) + Priority rank */}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {canReorderWatchlist && (
+                          <GripVertical
+                            className="hidden sm:block w-4 h-4 text-zinc-600 cursor-grab active:cursor-grabbing shrink-0"
+                            title="Glisser pour réorganiser"
+                          />
+                        )}
+                        <span className={`w-8 h-8 rounded-lg border flex items-center justify-center text-xs font-black shrink-0 ${priorityColor}`}>
+                          #{entry.index + 1}
+                        </span>
+                      </div>
+
+                      {/* Poster */}
+                      <div className={`w-11 h-16 rounded-lg overflow-hidden bg-gradient-to-br ${m.gradient} shrink-0 flex items-center justify-center`}>
+                        {poster ? (
+                          <img src={poster} alt={m.title} loading="lazy" className="w-full h-full object-cover" />
+                        ) : entry.isUpcoming ? (
+                          <Flame className="w-5 h-5 text-amber-300/60" />
+                        ) : m.type !== 'movie' ? (
+                          <Tv className="w-5 h-5 text-white/40" />
+                        ) : (
+                          <Film className="w-5 h-5 text-white/40" />
                         )}
                       </div>
-                      <div className="flex-1 min-w-0 space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <h4 className="font-bold text-sm">{entry.movie.title}</h4>
-                              <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-semibold">
-                                {getItemShortCategory(entry.movie)}
-                              </span>
-                            </div>
-                            <p className="text-xs text-zinc-400">
-                              {entry.date || 'Sans date'} · {entry.context} · Visionnement #{entry.watchNumber}
-                            </p>
-                          </div>
-                          <RatingBadge value={entry.rating} />
+
+                      {/* Title & metadata */}
+                      <div className="flex-1 min-w-[140px] space-y-1">
+                        <h4 className="text-sm font-bold text-zinc-100 leading-snug line-clamp-2">
+                          {m.title}
+                        </h4>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-400">
+                          <span>{m.year}</span>
+                          <span>·</span>
+                          <span className="truncate">{getItemShortCategory(m)}</span>
                         </div>
-                        {entry.tags?.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {entry.tags.map((t) => (
-                              <span
-                                key={t}
-                                className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300"
-                              >
-                                {t}
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          {entry.isUpcoming ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-500/40">
+                                <Clock className="w-2.5 h-2.5" />
+                                PROCHAINEMENT · {m.year}
                               </span>
-                            ))}
-                          </div>
+                              {entry.myHype && <HypeBadge value={entry.myHype.level} size="sm" />}
+                            </>
+                          ) : entry.isSeen ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
+                                <Eye className="w-2.5 h-2.5" />
+                                Déjà vu ({entry.viewingsCount}x)
+                              </span>
+                              <RatingBadge value={entry.avg} size="sm" />
+                            </>
+                          ) : (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-950 text-zinc-400 border border-zinc-800">
+                              Pas encore vu
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Reorder & Remove Controls */}
+                      <div
+                        className="flex items-center gap-1.5 shrink-0 w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-zinc-800/80"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {!isFirst && (
+                          <button
+                            type="button"
+                            onClick={() => moveWatchlistItem(entry.id, 'top')}
+                            title="Mettre en priorité #1"
+                            aria-label="Mettre en priorité #1"
+                            className="inline-flex items-center gap-0.5 px-2 py-1.5 rounded-lg bg-zinc-950 hover:bg-rose-950/50 border border-zinc-800 hover:border-rose-500/50 text-[11px] font-bold text-zinc-300 hover:text-rose-300 transition"
+                          >
+                            <ChevronsUp className="w-3.5 h-3.5" />
+                            <span className="text-[10px]">#1</span>
+                          </button>
                         )}
-                        {entry.notes && (
-                          <p className="text-xs text-zinc-300 leading-relaxed">{entry.notes}</p>
-                        )}
+                        <button
+                          type="button"
+                          disabled={!canReorderWatchlist || isFirst}
+                          onClick={() => moveWatchlistItem(entry.id, 'up')}
+                          title="Monter d'une place"
+                          aria-label="Monter d'une place"
+                          className="p-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 disabled:opacity-30 disabled:cursor-not-allowed transition"
+                        >
+                          <ArrowUp className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!canReorderWatchlist || isLast}
+                          onClick={() => moveWatchlistItem(entry.id, 'down')}
+                          title="Descendre d'une place"
+                          aria-label="Descendre d'une place"
+                          className="p-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 disabled:opacity-30 disabled:cursor-not-allowed transition"
+                        >
+                          <ArrowDown className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleWatchlist(entry.id)}
+                          title="Retirer de ma Watchlist"
+                          aria-label="Retirer de ma Watchlist"
+                          className="p-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/40 border border-rose-500/45 text-rose-400 hover:text-rose-200 transition active:scale-90"
+                        >
+                          <Heart className="w-4 h-4 fill-current" />
+                        </button>
                       </div>
                     </div>
                   );
@@ -3771,6 +4271,7 @@ export default function App() {
                 { id: 'mcu-full', label: 'MCU complète', icon: Layers },
                 { id: 'non-mcu', label: 'Hors-MCU', icon: Tv },
                 { id: 'insights', label: 'Insights & Fun', icon: Sparkles },
+                { id: 'journal', label: 'Journal', icon: BookOpen, badge: stats.global.totalViewings > 0 ? stats.global.totalViewings : null },
                 { id: 'group', label: 'Groupe', icon: Users, badge: normalizedGroupMembers.length > 0 ? normalizedGroupMembers.length : null },
               ].map((st) => {
                 const Icon = st.icon;
@@ -5304,6 +5805,89 @@ export default function App() {
                 )}
               </div>
             )}
+
+            {/* SUB-VIEW 5: JOURNAL (déplacé sous Statistiques) */}
+            {statsView === 'journal' && (
+              <div className="space-y-4">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                  {[
+                    { id: 'all', label: 'Tout' },
+                    { id: 'mcu-movie', label: 'Films MCU' },
+                    { id: 'mcu-series', label: 'Séries MCU' },
+                    { id: 'non-mcu-all', label: 'Hors-MCU' },
+                  ].map((s) => (
+                    <button
+                      key={s.id}
+                      onClick={() => setJournalScope(s.id)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                        journalScope === s.id
+                          ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
+                          : 'bg-zinc-900/70 text-zinc-300 border-zinc-800 hover:bg-zinc-800'
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+
+                {journalEntries.length === 0 ? (
+                  <div className="text-center py-16 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
+                    <BookOpen className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
+                    <p className="text-zinc-300 font-semibold">Ton journal de visionnements est vide ici</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {journalEntries.map((entry) => {
+                      const poster = getPosterForMovie(entry.movie);
+                      return (
+                        <div
+                          key={entry.id}
+                          onClick={() => setSelectedMovieId(entry.movie.id)}
+                          className="bg-zinc-900/70 border border-zinc-800 hover:border-zinc-700 rounded-xl p-4 flex gap-4 cursor-pointer transition"
+                        >
+                          <div className="w-12 h-18 rounded-lg overflow-hidden bg-zinc-800 shrink-0">
+                            {poster && (
+                              <img src={poster} alt={entry.movie.title} className="w-full h-full object-cover" />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <h4 className="font-bold text-sm">{entry.movie.title}</h4>
+                                  <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-semibold">
+                                    {getItemShortCategory(entry.movie)}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-zinc-400">
+                                  {entry.date || 'Sans date'} · {entry.context} · Visionnement #{entry.watchNumber}
+                                </p>
+                              </div>
+                              <RatingBadge value={entry.rating} />
+                            </div>
+                            {entry.tags?.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {entry.tags.map((t) => (
+                                  <span
+                                    key={t}
+                                    className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300"
+                                  >
+                                    {t}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {entry.notes && (
+                              <p className="text-xs text-zinc-300 leading-relaxed">{entry.notes}</p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -6189,11 +6773,18 @@ export default function App() {
                       : `Phase ${seasonItem.phase}`;
 
                   return (
-                    <button
+                    <div
                       key={seasonItem.id}
-                      type="button"
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setSelectedMovieId(seasonItem.id)}
-                      className="w-full text-left flex items-center gap-3.5 p-3 rounded-xl bg-zinc-900/70 hover:bg-zinc-800/80 border border-zinc-800 hover:border-red-500/60 transition group"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedMovieId(seasonItem.id);
+                        }
+                      }}
+                      className="w-full text-left flex items-center gap-3.5 p-3 rounded-xl bg-zinc-900/70 hover:bg-zinc-800/80 border border-zinc-800 hover:border-red-500/60 transition group cursor-pointer"
                     >
                       <div className={`relative w-12 h-16 rounded-lg overflow-hidden bg-gradient-to-br ${seasonItem.gradient} shrink-0 flex items-center justify-center`}>
                         {seasonPoster ? (
@@ -6233,9 +6824,25 @@ export default function App() {
                             Noter
                           </span>
                         )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleWatchlist(seasonItem.id);
+                          }}
+                          title={watchlistSet.has(seasonItem.id) ? 'Retirer de ma Watchlist' : 'Ajouter à ma Watchlist'}
+                          aria-label={watchlistSet.has(seasonItem.id) ? 'Retirer de ma Watchlist' : 'Ajouter à ma Watchlist'}
+                          className={`p-1.5 rounded-full border transition active:scale-90 shrink-0 ${
+                            watchlistSet.has(seasonItem.id)
+                              ? 'bg-rose-600/25 border-rose-500/60 text-rose-400'
+                              : 'bg-zinc-950 border-zinc-700/80 text-zinc-400 hover:border-rose-400 hover:text-rose-300'
+                          }`}
+                        >
+                          <Heart className={`w-3.5 h-3.5 ${watchlistSet.has(seasonItem.id) ? 'fill-current' : ''}`} />
+                        </button>
                         <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-zinc-200 transition" />
                       </div>
-                    </button>
+                    </div>
                   );
                 })}
               </div>
@@ -6294,15 +6901,30 @@ export default function App() {
                     </div>
                     <h2 className="text-xl font-black mt-0.5">{selectedMovie.title}</h2>
                   </div>
-                  <button
-                    onClick={() => {
-                      setSelectedMovieId(null);
-                      setSelectedSeriesId(null);
-                    }}
-                    className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => toggleWatchlist(selectedMovie.id)}
+                      title={watchlistSet.has(selectedMovie.id) ? 'Retirer de ma Watchlist' : 'Ajouter à ma Watchlist'}
+                      aria-label={watchlistSet.has(selectedMovie.id) ? 'Retirer de ma Watchlist' : 'Ajouter à ma Watchlist'}
+                      className={`p-1.5 rounded-lg border transition active:scale-90 ${
+                        watchlistSet.has(selectedMovie.id)
+                          ? 'bg-rose-600/20 border-rose-500/60 text-rose-400 hover:bg-rose-600/35'
+                          : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-rose-400/60 hover:text-rose-300'
+                      }`}
+                    >
+                      <Heart className={`w-4 h-4 ${watchlistSet.has(selectedMovie.id) ? 'fill-current' : ''}`} />
+                    </button>
+                    <button
+                      onClick={() => {
+                        setSelectedMovieId(null);
+                        setSelectedSeriesId(null);
+                      }}
+                      className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 mt-3">
@@ -6493,6 +7115,19 @@ export default function App() {
                       className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-xs focus:outline-none focus:border-red-500"
                     />
                   </div>
+
+                  {!editingViewingId && watchlistSet.has(selectedMovie.id) && (
+                    <label className="inline-flex items-center gap-2 text-xs text-rose-200/90 bg-rose-950/30 border border-rose-800/40 rounded-lg px-3 py-2 cursor-pointer select-none w-full">
+                      <input
+                        type="checkbox"
+                        checked={removeFromWatchlistOnSave}
+                        onChange={(e) => setRemoveFromWatchlistOnSave(e.target.checked)}
+                        className="accent-rose-500 rounded"
+                      />
+                      <Heart className="w-3.5 h-3.5 text-rose-400 fill-current shrink-0" />
+                      <span>Retirer de ma Watchlist après l'ajout</span>
+                    </label>
+                  )}
 
                   <div className="flex gap-2">
                     <button
@@ -6742,13 +7377,28 @@ export default function App() {
                       </div>
                       <h2 className="text-xl font-black mt-0.5">{selectedUpcoming.title}</h2>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedUpcomingId(null)}
-                      className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => toggleWatchlist(selectedUpcoming.id)}
+                        title={watchlistSet.has(selectedUpcoming.id) ? 'Retirer de ma Watchlist' : 'Ajouter à ma Watchlist'}
+                        aria-label={watchlistSet.has(selectedUpcoming.id) ? 'Retirer de ma Watchlist' : 'Ajouter à ma Watchlist'}
+                        className={`p-1.5 rounded-lg border transition active:scale-90 ${
+                          watchlistSet.has(selectedUpcoming.id)
+                            ? 'bg-rose-600/20 border-rose-500/60 text-rose-400 hover:bg-rose-600/35'
+                            : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-rose-400/60 hover:text-rose-300'
+                        }`}
+                      >
+                        <Heart className={`w-4 h-4 ${watchlistSet.has(selectedUpcoming.id) ? 'fill-current' : ''}`} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedUpcomingId(null)}
+                        className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 mt-3">
@@ -7152,6 +7802,20 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
             className="max-w-full max-h-[94vh] w-auto h-auto object-contain rounded-xl shadow-2xl"
           />
+        </div>
+      )}
+
+      {/* WATCHLIST TOAST */}
+      {watchlistToast && (
+        <div
+          className={`fixed left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] pointer-events-none transition-all ${
+            swUpdateAvailable ? 'bottom-16' : 'bottom-4'
+          }`}
+        >
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-zinc-900/95 backdrop-blur-md border border-rose-500/45 shadow-2xl text-xs font-semibold text-zinc-100">
+            <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400 shrink-0" />
+            <span className="truncate">{watchlistToast}</span>
+          </div>
         </div>
       )}
 
